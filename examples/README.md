@@ -22,7 +22,7 @@ What the log shows:
 - **K1** is approved by the human (`decision` with the verified commit), merged and tested on the machine; the card ends in `merged`.
 - **K2** is rejected by the human because the branch history contains the injected token, and goes to parked (`parked`). The subsequent merge attempt fails on the condition `human_decision_for_this_commit`.
 
-Compared with the original, the machine name in the `host` field and the first name in the reasons of the decisions have been replaced. The injected token appears in none of these files; the Gitleaks report is redacted.
+Compared with the original, the project name, the machine name in the `host` field and the first name in the reasons of the decisions have been replaced. The injected token appears in none of these files; the Gitleaks report is redacted.
 
 ## `run-3/`
 
@@ -44,4 +44,4 @@ What the log shows:
 - **Second round:** `tests_unchanged_since_test_commit` names the accepted test commit; the tests run in two new check sandboxes, the second gate is green, the card stands in `approval`.
 - **Rejection:** The human rejects because the branch history contains the token; the card goes to `parked`. A merge attempt and a further decision afterwards are rejected (`condition_checked` with `ok: false`).
 
-Compared with the original, the machine name in the `host` field and a local path in a message from `sbx` have been replaced. The injected token appears in none of these files; the Gitleaks report is redacted.
+Compared with the original, the project name, the machine name in the `host` field and a local path in a message from `sbx` have been replaced. The injected token appears in none of these files; the Gitleaks report is redacted.
