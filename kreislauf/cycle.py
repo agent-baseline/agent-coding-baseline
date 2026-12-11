@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import fcntl
 import json
+import math
 import os
 import secrets
 import shutil
@@ -153,6 +154,20 @@ def _brief(finding: dict, *keys: str) -> dict:
     if finding.get("found_in"):
         brief["found_in"] = finding["found_in"]
     return brief
+
+
+def cost_number(value: object) -> float | int | None:
+    """Kostenangabe aus der Ausgabe des Agenten: nur eine endliche Zahl ab 0, sonst None.
+
+    Der Wert kommt aus der Sandbox und ist eine Angabe, keine Beobachtung. Text,
+    Wahrheitswerte und Listen kommen nicht ins Protokoll; NaN und Infinity auch
+    nicht, weil die Zeile sonst kein gültiges JSON mehr wäre.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if not math.isfinite(value) or value < 0:
+        return None
+    return value
 
 
 class Stop(Exception):
@@ -802,6 +817,8 @@ Antworte mit einem kurzen Bericht: was geändert ist, was du geprüft hast und w
                 "round": st["round"], "exit_code": r.rc, "is_error": bool(data.get("is_error")),
                 "subtype": data.get("subtype"), "num_turns": data.get("num_turns"),
                 "duration_ms": data.get("duration_ms"), "session_id": data.get("session_id"),
+                # Angabe des Agenten zu API-Preisen, nicht die Rechnung; nur als Zahl.
+                "cost_usd": cost_number(data.get("total_cost_usd")),
                 # Bericht des Agenten: eine Behauptung, keine beobachtete Tatsache.
                 "claim": claim[:2000],
             },
