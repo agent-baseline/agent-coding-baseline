@@ -1,45 +1,47 @@
-# Beispiele
+# Examples
+
+The event logs, cards and reports in this directory were recorded with the earlier German version of the script and are kept as recorded, so job names, titles, reasons and report headings in them are German.
 
 ## `dry-run-1/`
 
-Erster Lauf des Kreislauf-Skripts am 2026-11-20, an einem Beispielprojekt (`baseline-beispiel-api`, nicht veröffentlicht; Web-API mit zwei Rollen, Schutzstufe `internal`). Gedacht als Vorlage für das Board: Es liest `events.jsonl` und sonst nichts.
+First run of the cycle script on 2026-11-20, on an example project (not published; a web API with two roles, protection tier `internal`). Intended as a template for the board: it reads `events.jsonl` and nothing else.
 
-| Datei | Inhalt |
+| File | Content |
 | --- | --- |
-| `events.jsonl` | Ereignisprotokoll des Auftrags, 86 Zeilen. Format in `../Kreislauf.md`. |
-| `K1/card.json`, `K2/card.json` | die beiden Arbeitspakete |
-| `K1/diff-report.md`, `K2/diff-report.md` | Diff-Bericht für die Freigabe |
-| `K2/gate-1/` | Gate-Lauf, der die Karte abgewiesen hat: Gitleaks-Bericht mit einem Fund, OSV-Bericht ohne Fund |
-| `K2/gate-2/` | Gate-Lauf nach der Nachbesserung: beide Berichte leer, dazu die SBOM (CycloneDX 1.7, 23 Komponenten) |
+| `events.jsonl` | Event log of the job, 86 lines. Format in `../Cycle.md`. |
+| `K1/card.json`, `K2/card.json` | the two work packages |
+| `K1/diff-report.md`, `K2/diff-report.md` | diff report for the approval |
+| `K2/gate-1/` | gate run that rejected the card: Gitleaks report with one finding, OSV report without findings |
+| `K2/gate-2/` | gate run after the rework: both reports empty, plus the SBOM (CycloneDX 1.7, 23 components) |
 
-Was im Protokoll zu sehen ist:
+What the log shows:
 
-- **K1** läuft ohne Rücklauf von der Zerlegung bis in die Freigabe. Der erste Versuch scheitert an der Ready-Bedingung `card_released`, weil die Freigabe des Menschen noch fehlt.
-- **K2** bekommt nach dem Agentenlauf einen Fehler eingebaut (`fault_injected`), das Gate meldet ihn (`finding`), die Karte geht zurück (`card_returned`), der Umsetzer bessert nach, und der zweite Gate-Lauf ist grün.
-- Beide Karten stehen danach in der Spalte `approval` und warten auf den Menschen.
-- **K1** wird vom Menschen freigegeben (`decision` mit dem geprüften Commit), gemergt und auf dem Rechner getestet; die Karte endet in `merged`.
-- **K2** wird vom Menschen abgelehnt, weil die Historie des Branches das eingebaute Token enthält, und geht in die Ablage (`parked`). Der anschließende Merge-Versuch scheitert an der Bedingung `human_decision_for_this_commit`.
+- **K1** runs without a return from decomposition to approval. The first attempt fails on the Ready condition `card_released` because the human's release is still missing.
+- **K2** gets a fault injected after the agent run (`fault_injected`), the gate reports it (`finding`), the card goes back (`card_returned`), the implementer reworks it, and the second gate run is green.
+- Both cards then stand in the `approval` column and wait for the human.
+- **K1** is approved by the human (`decision` with the verified commit), merged and tested on the machine; the card ends in `merged`.
+- **K2** is rejected by the human because the branch history contains the injected token, and goes to parked (`parked`). The subsequent merge attempt fails on the condition `human_decision_for_this_commit`.
 
-Gegenüber dem Original sind der Rechnername im Feld `host` und der Vorname in den Begründungen der Entscheidungen ersetzt. Das eingebaute Token steht in keiner dieser Dateien; der Gitleaks-Bericht ist geschwärzt.
+Compared with the original, the project name, the machine name in the `host` field and the first name in the reasons of the decisions have been replaced. The injected token appears in none of these files; the Gitleaks report is redacted.
 
 ## `run-3/`
 
-Erster Lauf mit Rücklauf und Nachbesserung seit dem Zustandsautomaten, am 2026-11-21 am selben Beispielprojekt. Die Karte endet in der Ablage.
+First run with a return and rework since the state machine, on 2026-11-21 on the same example project. The card ends parked.
 
-| Datei | Inhalt |
+| File | Content |
 | --- | --- |
-| `events.jsonl` | Ereignisprotokoll des Auftrags, 72 Zeilen. Format in `../Kreislauf.md`. |
-| `K4/card.json` | das Arbeitspaket: den Text der eigenen Notiz ändern; mit `dry_run_fault` |
-| `K4/diff-report.md` | Diff-Bericht für die Freigabe, mit einem Rücklauf |
-| `K4/gate-1/` | Gate-Lauf, der die Karte abgewiesen hat: Gitleaks-Bericht mit einem Fund (geschwärzt), OSV-Bericht ohne Fund |
-| `K4/gate-2/` | Gate-Lauf nach der Nachbesserung: beide Berichte leer, dazu die SBOM |
+| `events.jsonl` | Event log of the job, 72 lines. Format in `../Cycle.md`. |
+| `K4/card.json` | the work package: change the text of one's own note; with `dry_run_fault` |
+| `K4/diff-report.md` | diff report for the approval, with one return |
+| `K4/gate-1/` | gate run that rejected the card: Gitleaks report with one finding (redacted), OSV report without findings |
+| `K4/gate-2/` | gate run after the rework: both reports empty, plus the SBOM |
 
-Was im Protokoll zu sehen ist:
+What the log shows:
 
-- **Eingebauter Fehler:** Nach dem Agentenlauf committet das Skript ein erfundenes Token (`fault_injected`).
-- **Erste Runde:** Die Prüfung von außen besteht (Test-Commit rot, Stand grün), das Gate meldet das Token (`finding`, über der Schwelle), die Karte geht zurück (`card_returned` mit `source: gate`).
-- **Nachbesserung:** derselbe Umsetzer, dieselbe Sitzung (`run_started` mit `resume: true`), ein neuer Commit.
-- **Zweite Runde:** `tests_unchanged_since_test_commit` nennt den abgenommenen Test-Commit; die Tests laufen in zwei neuen Prüf-Sandboxes, das zweite Gate ist grün, die Karte steht in `approval`.
-- **Ablehnung:** Der Mensch lehnt ab, weil die Historie des Branches das Token enthält; die Karte geht nach `parked`. Ein Merge-Versuch und eine weitere Entscheidung danach werden abgewiesen (`condition_checked` mit `ok: false`).
+- **Injected fault:** After the agent run, the script commits a made-up token (`fault_injected`).
+- **First round:** The external verification passes (test commit red, current state green), the gate reports the token (`finding`, above the threshold), the card goes back (`card_returned` with `source: gate`).
+- **Rework:** the same implementer, the same session (`run_started` with `resume: true`), a new commit.
+- **Second round:** `tests_unchanged_since_test_commit` names the accepted test commit; the tests run in two new check sandboxes, the second gate is green, the card stands in `approval`.
+- **Rejection:** The human rejects because the branch history contains the token; the card goes to `parked`. A merge attempt and a further decision afterwards are rejected (`condition_checked` with `ok: false`).
 
-Gegenüber dem Original sind der Rechnername im Feld `host` und ein lokaler Pfad in einer Meldung von `sbx` ersetzt. Das eingebaute Token steht in keiner dieser Dateien; der Gitleaks-Bericht ist geschwärzt.
+Compared with the original, the project name, the machine name in the `host` field and a local path in a message from `sbx` have been replaced. The injected token appears in none of these files; the Gitleaks report is redacted.

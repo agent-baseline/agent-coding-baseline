@@ -8,7 +8,7 @@ from typing import Iterable, Sequence
 
 SEVERITIES = ("low", "medium", "high", "critical")
 
-# The tier sets the threshold, not the scope (Konzept.md, principle 4).
+# The tier sets the threshold, not the scope (Concept.md, principle 4).
 TIER_THRESHOLD = {"hobby": "critical", "internal": "high", "public": "high"}
 
 

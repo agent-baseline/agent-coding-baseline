@@ -1,33 +1,33 @@
 # agent-coding-baseline
 
-Ein einheitlicher Sicherheits- und Qualitätsstandard für Projekte, die mit Coding-Agenten entwickelt werden. Das Projekt enthält das Konzept und einen ausführbaren Ablauf dazu: Ein Agent setzt ein Arbeitspaket in einer Sandbox um, ein Skript prüft das Ergebnis von außen, Scanner laufen in einer eigenen Sandbox, und gemergt wird erst nach der Freigabe durch einen Menschen.
+A uniform security and quality standard for projects developed with coding agents. The project contains the concept and an executable procedure for it: an agent implements a work package in a sandbox, a script verifies the result from outside, scanners run in a sandbox of their own, and nothing is merged until a human has approved it.
 
-Dieses README ist der Einstieg für Mitwirkende. `CLAUDE.md` richtet sich an Coding-Agenten.
+This README is the entry point for contributors. `CLAUDE.md` is addressed to coding agents.
 
-## Was wo steht
+## Where to find what
 
-| Datei oder Ordner | Inhalt |
+| File or directory | Content |
 | --- | --- |
-| `Konzept.md` | Bedrohungsmodell, Schutzstufen, Schichten 0 bis 3 |
-| `Workflow.md` | Entwurf des Ablaufs; die Einleitung sagt, was davon gebaut ist |
-| `Kreislauf.md` | Bedienung des Skripts, Zustände und Übergänge, Protokollformat; der Abschnitt „Grenzen" sagt, was an echten Läufen erprobt ist |
-| `Sandbox-Arbeitsweise.md` | Arbeiten mit `sbx`: anlegen, Auftrag, abholen, prüfen, löschen |
-| `baseline/` | das Skript: `cycle.py` (Ablauf), `machine.py` (Zustandsautomat), `checks.py` (Prüfungen), `events.py` (Protokoll) |
-| `tests/` | Tests des Skripts; sie spielen die Sandboxes und brauchen kein `sbx` |
-| `tools/` | Bauskripte der beiden Sandbox-Vorlagen und ihre Konfiguration, Probe für Gitleaks in der Scan-Vorlage |
-| `examples/` | Ereignisprotokolle und Gate-Berichte aus zwei echten Läufen |
+| `Concept.md` | Threat model, protection tiers, layers 0 to 3 |
+| `Workflow.md` | Draft of the procedure; the introduction says what of it is built |
+| `Cycle.md` | Usage of the script, states and transitions, log format; the section "Limits" says what has been tried out in real runs |
+| `Sandbox-Usage.md` | Working with `sbx`: create, job, fetch, verify, delete |
+| `baseline/` | the script: `cycle.py` (procedure), `machine.py` (state machine), `checks.py` (checks), `events.py` (log) |
+| `tests/` | Tests of the script; they simulate the sandboxes and do not need `sbx` |
+| `tools/` | Build scripts of the two sandbox templates and their configuration, probe for Gitleaks in the scan template |
+| `examples/` | Event logs and gate reports from two real runs |
 
-## Voraussetzungen
+## Requirements
 
-- macOS oder Linux, `git`, Python ab 3.12 und [uv](https://docs.astral.sh/uv/).
-- Für die Tests reicht das. Für einen echten Lauf zusätzlich:
-  - `sbx` (Docker Sandboxes) ab 0.54, angemeldet mit `sbx login`,
-  - die Netz-Policy `balanced` von `sbx`,
-  - in `sbx` das Öffnen von Adressen im Browser des Rechners abgeschaltet: `sbx settings set browser.enabled false` (die Voreinstellung erlaubt es Prozessen in jeder Sandbox),
-  - eine eigene Anmeldung bei Claude Code für die Arbeits-Sandbox (einmal `/login` in einer beliebigen Sandbox) oder ein API-Schlüssel im Schlüsselspeicher von `sbx` (`sbx secret set anthropic`),
-  - ein eigenes Projekt als Git-Repository mit `AGENTS.md` und `.baseline/project.json` (siehe `Kreislauf.md`). Das Beispielprojekt, an dem die Läufe unter `examples/` entstanden sind, ist nicht veröffentlicht.
+- macOS or Linux, `git`, Python 3.12 or later and [uv](https://docs.astral.sh/uv/).
+- That is enough for the tests. For a real run, additionally:
+  - `sbx` (Docker Sandboxes) 0.54 or later, logged in with `sbx login`,
+  - the network policy `balanced` of `sbx`,
+  - opening addresses in the machine's browser switched off in `sbx`: `sbx settings set browser.enabled false` (the default allows it to processes in every sandbox),
+  - a separate Claude Code login for the work sandbox (`/login` once in any sandbox) or an API key in the secret store of `sbx` (`sbx secret set anthropic`),
+  - a project of your own as a Git repository with `AGENTS.md` and `.baseline/project.json` (see `Cycle.md`). The example project on which the runs under `examples/` were recorded is not published.
 
-## Einrichten und Tests
+## Setup and tests
 
 ```bash
 uv sync --locked
@@ -37,13 +37,13 @@ uv sync --locked
 uv run --locked pytest -q
 ```
 
-Die Umgebung kommt aus `uv.lock`. `uv.toml` setzt den Cooldown: Es wird keine Paketversion genommen, die jünger als sieben Tage ist. Diese Einstellung und das Lockfile bitte nicht übersteuern.
+The environment comes from `uv.lock`. `uv.toml` sets the cooldown: no package version younger than seven days is used. Please do not override this setting or the lockfile.
 
-Das Skript selbst braucht nur die Standardbibliothek und läuft auch ohne die Umgebung: `python3 -m baseline …`.
+The script itself needs only the standard library and also runs without the environment: `python3 -m baseline …`.
 
-## Sandbox-Vorlagen bauen
+## Building the sandbox templates
 
-Beide Vorlagen entstehen lokal aus dem Standard-Image von `sbx`; sie werden nicht verteilt. Die Tags müssen zu dem passen, was das Skript erwartet:
+Both templates are built locally from the standard image of `sbx`; they are not distributed. The tags must match what the script expects:
 
 ```bash
 tools/sandbox-template-build.sh 2026-11-18-3
@@ -53,36 +53,36 @@ tools/sandbox-template-build.sh 2026-11-18-3
 tools/scan-template-build.sh 2026-11-20
 ```
 
-- **Arbeits-Vorlage** `baseline-claude:<tag>`: Claude Code, Node und npm, Cooldown-Konfiguration für npm, uv und pip aus `tools/sandbox-home/`. Sie enthält keine Anmeldung.
-- **Scan-Vorlage** `baseline-scan:<tag>`: Gitleaks, OSV-Scanner und Syft, kein Modell. Aus ihr entstehen auch die Prüf-Sandboxes für die Tests.
+- **Work template** `baseline-claude:<tag>`: Claude Code, Node and npm, cooldown configuration for npm, uv and pip from `tools/sandbox-home/`. It contains no login.
+- **Scan template** `baseline-scan:<tag>`: Gitleaks, OSV-Scanner and Syft, no model. The check sandboxes for the tests are also created from it.
 
-Wer mit anderen Tags baut, nennt sie dem Skript über `BASELINE_WORK_TEMPLATE` und `BASELINE_SCAN_TEMPLATE`. Einzelheiten stehen in `Kreislauf.md`, Abschnitt „Vorlagen bauen".
+If you build with other tags, pass them to the script via `BASELINE_WORK_TEMPLATE` and `BASELINE_SCAN_TEMPLATE`. Details are in `Cycle.md`, section "Building the templates".
 
-## Eine Karte durch den Kreislauf führen
+## Taking a card through the cycle
 
 ```bash
-python3 -m baseline run --project <pfad> --job <auftrag> --card <karte>
+python3 -m baseline run --project <path> --job <job> --card <card>
 ```
 
-Davor steht die Freigabe der Karte (`release`), danach die Entscheidung in der Freigabe (`decide`) und der Merge (`merge`). Bricht ein Lauf ab, setzt `resume` ihn am selben Schritt fort. Alle Befehle, die Zustände einer Karte und das Format des Protokolls stehen in `Kreislauf.md`.
+Before this comes the release of the card (`release`), afterwards the decision in the approval (`decide`) and the merge (`merge`). If a run aborts, `resume` resumes it at the same step. All commands, the states of a card and the log format are in `Cycle.md`.
 
-Was davon an einem echten Lauf erprobt ist und was nur per Test belegt, steht im Abschnitt „Grenzen" von `Kreislauf.md`.
+What of this has been tried out in a real run and what is only backed by tests is stated in the section "Limits" of `Cycle.md`.
 
-## Mitarbeiten
+## Contributing
 
-- **Branch und Pull Request:** nicht auf `main` committen. Ein Pull Request braucht die Freigabe des Code-Owners (`.github/CODEOWNERS`).
-- **Fremdbeiträge prüfen:** Commits von anderen und aus einer Sandbox erst lesen, dann mergen, auschecken oder ausführen. Besonders auf `CLAUDE.md`, `.claude/`, `baseline/`, `tools/`, `tests/`, CI und Abhängigkeiten achten. Tests und Skripte aus ungeprüften Ständen laufen in einer Sandbox, nicht auf dem eigenen Rechner.
-- **Tests zuerst:** erst der Test, der scheitert, dann die Umsetzung. Eine Korrektur bekommt einen Test, der am alten Stand scheitert.
-- **Geprüft heißt ausgeführt:** In den Dokumenten gilt etwas nur als geprüft, wenn es tatsächlich gelaufen ist. Alles andere wird als ungeprüft oder als nur gegen die Doku geprüft gekennzeichnet.
-- **Keine Secrets im Projektordner,** auch nicht in nicht eingecheckten Dateien: Eine Sandbox kann den ganzen Ordner lesen.
-- **Kein GitHub-Token im Schlüsselspeicher von `sbx`:** Was dort liegt, setzt der Proxy laut Hilfe von `sbx` an die Anfragen aus jeder Sandbox. `sbx secret import` übernimmt Geheimnisse aus der Umgebung des Rechners, also nicht ungeprüft ausführen. Gepusht wird nur vom eigenen Rechner aus, nie aus einer Sandbox.
-- **Checks nicht umgehen:** kein `--no-verify`, Cooldown und Registry-Einstellungen bleiben, wie sie sind.
-- **Sprache:** Dokumente und Commit-Nachrichten auf Deutsch; Feldnamen und Ereignisarten im Protokoll auf Englisch.
+- **Branch and pull request:** do not commit to `main`. A pull request needs the approval of the code owner (`.github/CODEOWNERS`).
+- **Verify external contributions:** read commits from others and from a sandbox first, then merge, check out or run them. Pay particular attention to `CLAUDE.md`, `.claude/`, `baseline/`, `tools/`, `tests/`, CI and dependencies. Tests and scripts from unverified states run in a sandbox, not on your own machine.
+- **Tests first:** first the failing test, then the implementation. A fix gets a test that fails on the old state.
+- **Verified means executed:** In the documents, something counts as verified only if it has actually run. Everything else is marked as unverified or as only checked against documentation.
+- **No secrets in the project directory,** not even in files that are not checked in: a sandbox can read the whole directory.
+- **No GitHub token in the secret store of `sbx`:** According to the help of `sbx`, the proxy adds whatever is stored there to the requests from every sandbox. `sbx secret import` takes over secrets from the machine's environment, so do not run it unchecked. Pushing happens only from your own machine, never from a sandbox.
+- **Do not bypass checks:** no `--no-verify`; cooldown and registry settings stay as they are.
+- **Language:** English for documents, code, messages and commit messages.
 
-## Stand und Herkunft
+## Status and origin
 
-Das Repository ist aus einem privaten Arbeits-Repository abgeleitet und beginnt mit einer neuen Historie. Die Dokumente sind Arbeitsstände mit Datum; was gebaut ist und was nur Entwurf, sagen sie jeweils selbst. Namen von Rechnern und anderen Projekten sind durch allgemeine Bezeichnungen ersetzt.
+The repository is derived from a private working repository and starts with a new history. The documents are dated working states; each says for itself what is built and what is only a draft. Names of machines and other projects have been replaced by generic terms.
 
-## Lizenz
+## License
 
-MIT, siehe `LICENSE`. Die Lizenz gilt für Code und Dokumente. Die Rechte liegen bei den Autoren des Projekts; sie stehen in `AUTHORS`. Wer beiträgt, stellt seinen Beitrag unter dieselbe Lizenz und kann sich dort eintragen.
+MIT, see `LICENSE`. The license applies to code and documents. The rights belong to the authors of the project; they are listed in `AUTHORS`. Anyone who contributes places their contribution under the same license and can add themselves there.

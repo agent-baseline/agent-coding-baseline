@@ -14,7 +14,7 @@
 #
 # The cycle script expects a specific tag (WORK_TEMPLATE in baseline/cycle.py).
 # Either build with that tag or set BASELINE_WORK_TEMPLATE=baseline-claude:<tag>;
-# see Kreislauf.md, section "Vorlagen bauen".
+# see Cycle.md, section "Building the templates".
 #
 set -euo pipefail
 
