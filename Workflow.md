@@ -131,7 +131,7 @@ Gebaut ist die Scan-Vorlage `baseline-scan:2026-11-20` aus dem Standard-Image de
 
 Das Gate läuft auf dem abgeholten Commit in einer frischen Scan-Sandbox, die der Umsetzer nie berührt hat. Fremder Code wird dadurch nie auf dem Mac ausgeführt, und die Scanner sind selbst isoliert.
 
-Vorerst ist dieses lokale Gate das verbindliche. Dasselbe Skript soll später der GitHub-Workflow aus Schicht 3 aufrufen.
+Vorerst ist dieses lokale Gate das verbindliche. Der GitHub-Workflow aus Schicht 3 (`.github/workflows/security.yml`) setzt dieselben Schwellen eigenständig um und ruft das Skript nicht auf.
 
 ## Board
 
@@ -145,6 +145,17 @@ Entschieden (2026-11-22):
 
 - **Grundlage wird ein Server aus der Standardbibliothek,** der nur das Ereignisprotokoll eines Auftrags liest. FastAPI entfällt damit; das Board bleibt ohne Abhängigkeiten.
 - **Das Board bleibt vorerst nur lesend.** Entscheidungen des Menschen hält weiter `kreislauf decide` fest. Ein schreibender Endpunkt macht den Browser zum Teil der Freigabe und braucht eigenen Schutz; das Schreiben ins Protokoll ist zurückgestellt, nicht verworfen.
+
+Entschieden (2026-11-23), ändert die Entscheidung vom 2026-11-22 in zwei Punkten:
+
+- **Das Board folgt dem Zuschnitt einer FastAPI-Variante,** die beim Hackathon gezeigt wurde: Server mit FastAPI in eigener Umgebung unter `board/`, Oberfläche mit React und Vite unter `web/`, Live-Stream per Server-Sent Events. FastAPI und ein Build-Schritt mit npm sind für das Board angenommen; `kreislauf/` bleibt ohne Abhängigkeiten und importiert `board/` nicht.
+- **Schreiben nur auf Wunsch.** Ohne `--actions` bleibt das Board lesend. Mit `--actions` ruft es `kreislauf release`, `decide`, `run` und `resume` als Unterprozess auf; Merge und Push gibt es aus dem Browser nicht. Das weicht von zwei Punkten oben ab: „Freigeben" ist dann nicht mehr die einzige Aktion, und `run` und `resume` starten über `kreislauf` auch Agentenläufe.
+
+Entschieden (2026-12-11):
+
+- **Das Board kommt als eigener Pull Request in dieses Repository.** Er wird geprüft wie jeder Fremdbeitrag und läuft durch das Security-Gate.
+- **Abnahmebedingungen für diesen Pull Request:** Schutz der schreibenden Aufrufe (Token der Sitzung, Prüfung von Origin und Host-Header), die npm-Pakete gehen durch das Gate, `kreislauf/` importiert `board/` nicht.
+- Die Aufrufe von `kreislauf` im Board folgen dem Paketnamen nach der Umstellung des Kerns auf Englisch; deshalb kommt der Pull Request nach dieser Umstellung.
 
 Stand: Das Board ist nicht gebaut und nicht Teil dieses Repositorys.
 

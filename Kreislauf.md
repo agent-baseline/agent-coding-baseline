@@ -184,7 +184,7 @@ JSON Lines, eine Zeile je Ereignis, Felder in fester Reihenfolge. Felder ohne We
 | `card_moved` | Karte wechselt die Spalte | je nach Spalte, etwa `template`, `waiting_for` |
 | `card_halted` | Karte hält mitten im Ablauf an; die Spalte bleibt | `cause`, `step`, `waiting_for` (`coordinator`, `human`); Einzelheiten in `reason` |
 | `card_resumed` | `resume` setzt die Karte fort | `cause`, `step` |
-| `run_started`, `run_ended` | Lauf eines Agenten oder der Scanner | `round`, `exit_code`, `num_turns`, `session_id`, `claim` (Bericht des Agenten, eine Behauptung) |
+| `run_started`, `run_ended` | Lauf eines Agenten oder der Scanner | `round`, `exit_code`, `num_turns`, `session_id`, `claim` (Bericht des Agenten, eine Behauptung), `cost_usd` (nur Agentenlauf: Kosten in US-Dollar zu API-Preisen aus der Ausgabe des Agenten, eine Angabe und nicht die Rechnung; nur als endliche Zahl ab 0 übernommen, sonst `null`) |
 | `finding` | Befund eines Scanners | `tool`, `rule`, `file`, `line`, `severity`, `above_threshold`, `demand`; bei einem Fund in den Commits der Karte (`tool`: `gitleaks-history`) oder in ihren Köpfen (`tool`: `gitleaks-messages`) dazu `found_in`, der Commit mit dem Secret |
 | `card_returned` | Rücklauf in die Umsetzung | `returns` je Quelle, `total`, Kurzform der Befunde; `test_commit_withdrawn`, wenn die Abnahme der Tests wegfällt |
 | `fault_injected` | Trockenlauf: Fehler vom Skript eingebaut | `kind`, `file`, `note` |
