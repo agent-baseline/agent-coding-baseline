@@ -1,0 +1,316 @@
+# Central security gate (layer 3).
+# Runs in this repository and can be called from other projects:
+#   jobs:
+#     security:
+#       uses: agent-baseline/agent-coding-baseline/.github/workflows/security.yml@<commit-sha>
+#
+# Protection tier and exclusions are set in .baseline/project.json:
+#   { "tier": "internal", "scan_exclude": ["examples"] }
+# For pull requests the values come from the target branch, not from the pull request
+# (otherwise a pull request could weaken its own check). The "tier" input of a calling
+# workflow takes precedence.
+# Scanner exception files (.gitleaksignore, .gitleaks.toml, .trivyignore,
+# osv-scanner.toml) and this workflow file, however, come from the pull request and
+# take effect in the same run. The step "Report changed check settings" shows such
+# changes; catching them is up to the review.
+#
+# Thresholds, the same as in the local gate of the cycle script:
+#   hobby    -> blocks from critical
+#   internal -> blocks from high
+#   public   -> blocks from high, Gitleaks over the whole history, license findings count
+#
+# Principles from the concept: no secrets, read-only token, every action pinned by commit
+# SHA, every tool download pinned by version and SHA-256. A missing or unreadable report
+# is an error, never "no finding".
+
+name: security
+
+on:
+  workflow_call:
+    inputs:
+      tier:
+        description: "hobby, internal or public. Empty = from .baseline/project.json"
+        type: string
+        required: false
+        default: ""
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install scanners (version and checksum pinned)
+        run: |
+          set -euo pipefail
+          bin="$RUNNER_TEMP/bin"; mkdir -p "$bin"; cd "$RUNNER_TEMP"
+          dl() { curl -sSfL --retry 3 -o "$2" "$1"; echo "$3  $2" | sha256sum -c -; }
+          dl https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+             gitleaks.tgz 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+          tar -xzf gitleaks.tgz -C "$bin" gitleaks
+          dl https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 \
+             "$bin/osv-scanner" fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
+          chmod +x "$bin/osv-scanner"
+          dl https://github.com/anchore/syft/releases/download/v1.57.1/syft_1.57.1_linux_amd64.tar.gz \
+             syft.tgz bf52519eb57f675d47c07d43213cb6dff6449f3d6d1147ff6701ed91f44eef0c
+          tar -xzf syft.tgz -C "$bin" syft
+          dl https://github.com/aquasecurity/trivy/releases/download/v0.76.2/trivy_0.76.2_Linux-64bit.tar.gz \
+             trivy.tgz bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+          tar -xzf trivy.tgz -C "$bin" trivy
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - name: Read tier and exclusions (from the target branch for pull requests)
+        id: cfg
+        env:
+          INPUT_TIER: ${{ inputs.tier }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          cfg="$RUNNER_TEMP/project.json"
+          if [ -n "${BASE_REF:-}" ] && git show "origin/$BASE_REF:.baseline/project.json" > "$cfg" 2>/dev/null; then
+            echo "Configuration from the target branch $BASE_REF"
+          elif [ -f .baseline/project.json ]; then
+            cp .baseline/project.json "$cfg"
+            if [ -n "${BASE_REF:-}" ]; then
+              echo "::warning::The target branch $BASE_REF has no .baseline/project.json. The file from this pull request applies."
+            fi
+          else
+            echo '{}' > "$cfg"
+          fi
+          python3 -I - "$cfg" <<'PY'
+          import json, os, re, sys
+          cfg = json.load(open(sys.argv[1]))
+          tier = os.environ.get("INPUT_TIER") or cfg.get("tier", "")
+          if tier not in ("hobby", "internal", "public"):
+              print('::error::"tier" (hobby, internal or public) is missing in .baseline/project.json')
+              sys.exit(1)
+          exclude = cfg.get("scan_exclude", [])
+          if not isinstance(exclude, list) or not all(
+                  isinstance(d, str) and re.fullmatch(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*", d) and ".." not in d
+                  for d in exclude):
+              print('::error::"scan_exclude" must be a list of plain directory names')
+              sys.exit(1)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"tier={tier}\nexclude={' '.join(exclude)}\n")
+          print(f"Tier: {tier}; excluded from the scan: {', '.join(exclude) or 'nothing'}")
+          PY
+
+      - name: Report changed check settings
+        if: github.base_ref != ''
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          changed=$(git diff --name-only "origin/$BASE_REF...HEAD" -- \
+            .baseline/ .github/workflows/ .gitleaksignore .gitleaks.toml .trivyignore \
+            trivy.yaml .trivy.yaml osv-scanner.toml || true)
+          if [ -n "$changed" ]; then
+            {
+              echo "### This pull request changes check settings"
+              echo "Tier and exclusions from .baseline/project.json take effect only after the merge."
+              echo "Scanner exception files and workflow files already take effect in this run."
+              echo "Please look at them specifically in the review:"
+              echo '```'; echo "$changed"; echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            while IFS= read -r f; do
+              echo "::warning file=$f::Check setting changed: $f"
+            done <<< "$changed"
+          else
+            echo "No check settings changed."
+          fi
+
+      - name: Run scanners
+        env:
+          TIER: ${{ steps.cfg.outputs.tier }}
+          EXCLUDE: ${{ steps.cfg.outputs.exclude }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          # No version check at startup: the version is fixed above; whether a newer one
+          # exists is a question for raising the versions, not for every scan run.
+          SYFT_CHECK_FOR_APP_UPDATE: "false"
+        run: |
+          set -uo pipefail
+          out="$RUNNER_TEMP/reports"; mkdir -p "$out"
+          codes="$out/exit-codes.txt"; : > "$codes"
+          osv_ex=(); syft_ex=(); trivy_ex=()
+          for d in $EXCLUDE; do
+            osv_ex+=(--x-exclude "$d"); syft_ex+=(--exclude "./$d/**"); trivy_ex+=(--skip-dirs "$d")
+          done
+
+          # --ignore-gitleaks-allow as in the local gate: the code under review cannot
+          # exempt a finding itself with "gitleaks:allow".
+          # scan_exclude does not apply to Gitleaks: secrets are searched everywhere.
+          # Gitleaks 1: current tree
+          gitleaks dir . --ignore-gitleaks-allow --no-banner --redact --report-format json --report-path "$out/gitleaks-tree.json"
+          echo "gitleaks_tree=$?" >> "$codes"
+
+          # Gitleaks 2: commits. public: the whole history. Otherwise the commits of this
+          # pull request or this push, so that a secret that was deleted again still shows up.
+          range=""
+          if [ "$TIER" = "public" ]; then
+            range="ALL"
+          elif [ -n "${BASE_REF:-}" ]; then
+            range="origin/$BASE_REF..HEAD"
+          elif [ -n "${BEFORE:-}" ] && ! [[ "$BEFORE" =~ ^0+$ ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            range="$BEFORE..$HEAD_SHA"
+          fi
+          if [ "$range" = "ALL" ]; then
+            gitleaks git . --ignore-gitleaks-allow --no-banner --redact --report-format json --report-path "$out/gitleaks-commits.json"
+            echo "gitleaks_commits=$?" >> "$codes"
+          elif [ -n "$range" ]; then
+            gitleaks git . --ignore-gitleaks-allow --no-banner --redact --log-opts="$range" --report-format json --report-path "$out/gitleaks-commits.json"
+            echo "gitleaks_commits=$?" >> "$codes"
+          else
+            echo "::warning::No commit range could be determined (e.g. a new branch). Only the current tree was checked for secrets."
+            echo "gitleaks_commits=skipped" >> "$codes"
+          fi
+
+          osv-scanner scan source -r . "${osv_ex[@]}" --format json --output-file "$out/osv.json"
+          echo "osv-scanner=$?" >> "$codes"
+
+          syft scan dir:. "${syft_ex[@]}" -q -o cyclonedx-json="$out/sbom.cdx.json"
+          echo "syft=$?" >> "$codes"
+
+          # Trivy covers what the others do not see: misconfigurations (Dockerfile,
+          # Terraform, Kubernetes, workflows) and licenses. OSV-Scanner checks vulnerabilities.
+          # No version check and no usage data sent to the vendor.
+          trivy fs . "${trivy_ex[@]}" --scanners misconfig,license --skip-version-check --disable-telemetry \
+            --format json --output "$out/trivy.json" --exit-code 0 --quiet
+          echo "trivy=$?" >> "$codes"
+
+          cat "$codes"
+          exit 0
+
+      - name: Keep reports and SBOM
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: security-reports
+          path: ${{ runner.temp }}/reports/
+          if-no-files-found: warn
+
+      - name: Gate decision
+        env:
+          TIER: ${{ steps.cfg.outputs.tier }}
+          REPORTS: ${{ runner.temp }}/reports
+        run: |
+          python3 -I - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+
+          SEVERITIES = ("low", "medium", "high", "critical")
+          TIER_THRESHOLD = {"hobby": "critical", "internal": "high", "public": "high"}
+          tier = os.environ["TIER"]
+          reports = Path(os.environ["REPORTS"])
+          problems = []
+
+          def report(name, kind):
+              """Reads a report. If it is missing, empty or of the wrong shape, that is an error."""
+              p = reports / name
+              try:
+                  data = json.loads(p.read_text())
+              except FileNotFoundError:
+                  problems.append(f"{name} is missing: the scanner wrote no report")
+                  return None
+              except (OSError, ValueError):
+                  problems.append(f"{name} is empty or not valid JSON")
+                  return None
+              if not isinstance(data, kind):
+                  problems.append(f"{name} has an unexpected format")
+                  return None
+              return data
+
+          def sev_from_score(score):
+              try:
+                  v = float(score)
+              except (TypeError, ValueError):
+                  return "high"  # unknown severity counts as high, as in the local gate
+              return "critical" if v >= 9 else "high" if v >= 7 else "medium" if v >= 4 else "low"
+
+          codes_file = reports / "exit-codes.txt"
+          codes = dict(l.split("=", 1) for l in codes_file.read_text().split()) if codes_file.exists() else {}
+          if not codes:
+              problems.append("exit-codes.txt is missing or empty")
+
+          findings = []
+
+          # Gitleaks: exit 0 = nothing, 1 = finding. But Gitleaks also exits with 1 on its own
+          # errors and then writes no report; that is why the report is mandatory.
+          for key, name in (("gitleaks_tree", "gitleaks-tree.json"), ("gitleaks_commits", "gitleaks-commits.json")):
+              code = codes.get(key)
+              if code == "skipped":
+                  continue
+              if code not in ("0", "1"):
+                  problems.append(f"Gitleaks ({key}) did not run cleanly (exit {code})")
+                  continue
+              for item in report(name, list) or []:
+                  where = f"{item.get('File', '')}:{item.get('StartLine')}"
+                  if item.get("Commit"):
+                      where += f" (commit {item['Commit'][:10]})"
+                  findings.append(("critical", "gitleaks", item.get("RuleID", ""), where))
+
+          # OSV-Scanner: exit 0 = nothing, 1 = findings, 128 = no packages (then no report).
+          code = codes.get("osv-scanner")
+          if code == "128":
+              pass
+          elif code not in ("0", "1"):
+              problems.append(f"OSV-Scanner did not run cleanly (exit {code})")
+          else:
+              for result in (report("osv.json", dict) or {}).get("results") or []:
+                  for pkg in result.get("packages") or []:
+                      info = pkg.get("package") or {}
+                      for group in pkg.get("groups") or []:
+                          ids = group.get("ids") or []
+                          if not ids:
+                              continue
+                          sev = "critical" if any(i.startswith("MAL-") for i in ids) else sev_from_score(group.get("max_severity"))
+                          findings.append((sev, "osv-scanner", ids[0], f"{info.get('name')} {info.get('version')}"))
+
+          # Syft: the SBOM is mandatory.
+          if codes.get("syft") != "0":
+              problems.append(f"Syft did not run cleanly (exit {codes.get('syft')})")
+          else:
+              report("sbom.cdx.json", dict)
+
+          # Trivy: runs with --exit-code 0, so only a report counts as success.
+          if codes.get("trivy") != "0":
+              problems.append(f"Trivy did not run cleanly (exit {codes.get('trivy')})")
+          else:
+              for result in (report("trivy.json", dict) or {}).get("Results") or []:
+                  target = result.get("Target", "")
+                  for m in result.get("Misconfigurations") or []:
+                      if m.get("Status", "FAIL") == "FAIL":
+                          sev = (m.get("Severity") or "high").lower()
+                          findings.append((sev if sev in SEVERITIES else "high", "trivy-iac", m.get("ID", ""), target))
+                  if tier == "public":  # license findings block only in the public tier
+                      for lic in result.get("Licenses") or []:
+                          sev = (lic.get("Severity") or "").lower()
+                          if sev in SEVERITIES:
+                              findings.append((sev, "trivy-license", lic.get("Name", ""), lic.get("PkgName") or target))
+
+          limit = SEVERITIES.index(TIER_THRESHOLD[tier])
+          blocking = [f for f in findings if SEVERITIES.index(f[0]) >= limit]
+          print(f"Tier {tier}: blocks from {TIER_THRESHOLD[tier]}")
+          for f in findings:
+              mark = "BLOCK" if f in blocking else "note "
+              print(f"  {mark} {f[0]:8} {f[1]:13} {f[2]:28} {f[3]}")
+          for p in problems:
+              print(f"::error::{p}")
+          for sev, tool, rule, where in blocking:
+              print(f"::error::{tool}: {rule} ({sev}) in {where}")
+          if problems or blocking:
+              sys.exit(1)
+          print("Gate green: all reports complete, no finding above the threshold, SBOM created.")
+          PY
