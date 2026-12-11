@@ -1,15 +1,15 @@
 # macOS
 .DS_Store
 
-# Secrets gehören nicht in den Projektordner; falls doch, nie ins Repo
+# Secrets do not belong in the project folder; if they end up there, never in the repo
 .env
 .env.*
 !.env.example
 
-# Claude Code: persönliche Einstellungen
+# Claude Code: personal settings
 .claude/settings.local.json
 
-# Umgebungen und Caches
+# Environments and caches
 .venv/
 venv/
 node_modules/

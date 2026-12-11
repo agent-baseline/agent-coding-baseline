@@ -1,10 +1,10 @@
-"""`run` lässt nichts durch: Route, Abholen und Gate halten an, wenn etwas nicht stimmt."""
+"""`run` lets nothing through: route, fetch and gate halt when something is wrong."""
 
 
 import pytest
 
 from helpers import CARD, CLEAN, LEAK, VULN, git, make_cycle, release, set_card
-from kreislauf.cycle import Result, Stop
+from baseline.cycle import Result, Stop
 
 
 @pytest.fixture
@@ -20,10 +20,10 @@ def conditions(cycle):
 
 
 @pytest.mark.parametrize("changes, tier", [
-    ({"route": "voll"}, "internal"),          # nicht gebaut: liefe sonst ohne Review durch
-    ({"route": "irgendwas"}, "internal"),
-    ({}, "public"),                           # kurz ist bei public nicht erlaubt
-    ({"allowed_paths": ["**"]}, "internal"),  # erlaubte Pfade decken heikle Pfade ab
+    ({"route": "full"}, "internal"),          # not built: would otherwise run through without review
+    ({"route": "whatever"}, "internal"),
+    ({}, "public"),                           # short is not allowed for public
+    ({"allowed_paths": ["**"]}, "internal"),  # allowed paths cover sensitive paths
 ])
 def test_run_does_not_start_a_sandbox_on_a_route_that_is_not_allowed(cycle, changes, tier):
     set_card(cycle, **changes)
@@ -38,19 +38,19 @@ def test_run_does_not_start_a_sandbox_on_a_route_that_is_not_allowed(cycle, chan
 
 def test_run_starts_the_sandbox_on_an_allowed_route(cycle):
     release(cycle)
-    with pytest.raises(Stop):  # hält später an: Aus der gespielten Sandbox gibt es nichts abzuholen
+    with pytest.raises(Stop):  # halts later: there is nothing to fetch from the played sandbox
         cycle.run("K1")
     assert conditions(cycle)["route_allowed"]["ok"] is True
     assert cycle.sh.called("sbx", "create")
 
 
-# ---------- Abholen
+# ---------- Fetch
 
 
 def stale_ref(cycle):
-    """Ein Ref aus einem früheren Abholen, wie ihn `git fetch` hinterlässt."""
+    """A ref from an earlier fetch, as `git fetch` leaves it."""
     head = cycle.state("K1")["head"]
-    git(cycle.project, "update-ref", "refs/remotes/sandbox-x/karte/k1", head)
+    git(cycle.project, "update-ref", "refs/remotes/sandbox-x/card/k1", head)
     return head
 
 
@@ -68,19 +68,19 @@ def test_a_failed_fetch_stops_the_card(cycle):
     with pytest.raises(Stop):
         cycle._advance(CARD, cycle.state("K1"), "verify")
     assert conditions(cycle)["branch_fetched"]["ok"] is False
-    assert not cycle.sh.called("sbx", "create")  # keine Prüfung auf dem alten Stand
+    assert not cycle.sh.called("sbx", "create")  # no verification on the old tree
 
 
 def test_a_successful_fetch_returns_the_fetched_commit(cycle):
     head = stale_ref(cycle)
     cycle.sh.on(("git", "fetch"), Result(0, "", ""))
-    assert cycle._fetch(CARD, cycle.state("K1")) == (head, "refs/remotes/sandbox-x/karte/k1")
+    assert cycle._fetch(CARD, cycle.state("K1")) == (head, "refs/remotes/sandbox-x/card/k1")
 
 
 # ---------- Gate
 
 def scanners(cycle, codes, files):
-    """Spielt die Scan-Sandbox: Exit-Codes der Scanner und die Berichte, die `sbx cp` herausholt."""
+    """Plays the scan sandbox: exit codes of the scanners and the reports that `sbx cp` fetches."""
     codes = {"gitleaks-history": 0, "gitleaks-messages": 0, **codes}
     st = cycle.state("K1")
     commits = git(cycle.project, "rev-list", "--count", f"{st['base']}..{st['head']}")
@@ -118,7 +118,7 @@ def test_gate_returns_the_findings_the_scanners_report(cycle):
 
 @pytest.mark.parametrize("tool, fname", [("osv-scanner", "osv.json"), ("gitleaks", "gitleaks.json")])
 def test_gate_stops_when_a_scanner_reports_findings_but_the_report_is_missing(cycle, tool, fname):
-    # Ein sauberer Bericht aus einem früheren Lauf liegt noch im Zielordner.
+    # A clean report from an earlier run is still in the target folder.
     earlier = cycle.run_dir / "K1" / "gate-1"
     earlier.mkdir(parents=True)
     (earlier / fname).write_text(CLEAN[fname])
@@ -132,7 +132,7 @@ def test_gate_stops_when_a_scanner_reports_findings_but_the_report_is_missing(cy
 
 @pytest.mark.parametrize("tool, fname", [("osv-scanner", "osv.json"), ("gitleaks", "gitleaks.json")])
 def test_a_clean_report_of_an_earlier_run_does_not_stand_in_for_a_missing_one(cycle, tool, fname):
-    """Der Scanner meldet nichts, sein Bericht lässt sich aber nicht herausholen."""
+    """The scanner reports nothing, but its report cannot be fetched."""
     earlier = cycle.run_dir / "K1" / "gate-1"
     earlier.mkdir(parents=True)
     (earlier / fname).write_text(CLEAN[fname])
@@ -152,7 +152,7 @@ def test_gate_stops_when_a_scanner_reports_findings_but_the_report_has_none(cycl
 
 
 def test_gate_stops_when_a_report_is_not_readable(cycle):
-    scanners(cycle, {"gitleaks": 0, "osv-scanner": 0, "syft": 0}, {**CLEAN, "osv.json": "{kaputt"})
+    scanners(cycle, {"gitleaks": 0, "osv-scanner": 0, "syft": 0}, {**CLEAN, "osv.json": "{broken"})
     with pytest.raises(Stop):
         gate(cycle)
     assert conditions(cycle)["osv-scanner_ran"]["report_readable"] is False
@@ -166,28 +166,28 @@ def test_gate_stops_when_osv_finds_no_packages_although_a_lockfile_is_there(cycl
     assert conditions(cycle)["osv-scanner_ran"]["lockfile_present"] is True
 
 
-# ---------- Tags aus der Sandbox
+# ---------- Tags from the sandbox
 
 
 def sandbox_remote(cycle, tmp_path):
-    """Ein echtes git-Repository als Sandbox: derselbe Branch, dazu Tags, die sich als
-    `main` und als Kurzform eines Commits ausgeben."""
+    """A real git repository as sandbox: the same branch, plus tags that pose as
+    `main` and as the short form of a commit."""
     remote = tmp_path / "sandbox"
     git(tmp_path, "clone", "-q", str(cycle.project), str(remote))
-    git(remote, "checkout", "-q", "karte/k1")
+    git(remote, "checkout", "-q", "card/k1")
     head = git(remote, "rev-parse", "HEAD")
     base = git(remote, "rev-parse", "origin/main")
-    git(remote, "tag", "main", head)        # zeigt auf den Stand der Karte, nicht auf main
-    git(remote, "tag", base[:10], head)     # sieht aus wie die Kurzform der Basis
+    git(remote, "tag", "main", head)        # points to the card's tree, not to main
+    git(remote, "tag", base[:10], head)     # looks like the short form of the base
     git(cycle.project, "remote", "add", "sandbox-x", str(remote))
     return head
 
 
 def test_fetch_does_not_bring_tags_from_the_sandbox(cycle, tmp_path):
-    """Ein Tag namens `main` hätte Vorrang vor dem Branch: `git diff main …` im Review
-    zeigte dann auf einen anderen Stand."""
+    """A tag named `main` would take precedence over the branch: `git diff main …` in the review
+    would then point to a different tree."""
     head = sandbox_remote(cycle, tmp_path)
     sha, origin = cycle._fetch(CARD, cycle.state("K1"))
-    assert sha == head and origin == "refs/remotes/sandbox-x/karte/k1"
+    assert sha == head and origin == "refs/remotes/sandbox-x/card/k1"
     assert git(cycle.project, "tag", "--list") == ""
     assert git(cycle.project, "rev-parse", "main") == git(cycle.project, "rev-parse", "refs/heads/main")

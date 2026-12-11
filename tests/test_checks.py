@@ -1,7 +1,7 @@
 import json
 
 from helpers import CARD
-from kreislauf.checks import (
+from baseline.checks import (
     above_threshold,
     branch_problem,
     card_problems,
@@ -15,13 +15,13 @@ from kreislauf.checks import (
     scan_consistent,
     severity_from_score,
 )
-from kreislauf.checks import tests_ran as ran  # nicht unter einem Namen, den pytest als Test einsammelt
+from baseline.checks import tests_ran as ran  # not under a name that pytest collects as a test
 
-ALLOWED = ["src/notiz_api/**", "tests/**"]
+ALLOWED = ["src/notes_api/**", "tests/**"]
 
 
 def test_double_star_matches_everything_below_a_directory():
-    assert path_matches("src/notiz_api/notes.py", ALLOWED)
+    assert path_matches("src/notes_api/notes.py", ALLOWED)
     assert path_matches("tests/unit/deep/test_x.py", ALLOWED)
     assert not path_matches("src/other/x.py", ALLOWED)
     assert not path_matches("tests_extra/x.py", ALLOWED)
@@ -35,30 +35,30 @@ def test_exact_names_and_single_star():
 
 
 def test_outside_allowed_lists_offenders_and_sensitive_paths_win():
-    changed = ["src/notiz_api/notes.py", "tests/test_notes.py", ".claude/settings.json", "uv.lock"]
+    changed = ["src/notes_api/notes.py", "tests/test_notes.py", ".claude/settings.json", "uv.lock"]
     assert outside_allowed(changed, ALLOWED) == [".claude/settings.json", "uv.lock"]
-    # Ein heikler Pfad bleibt gesperrt, auch wenn ein erlaubtes Muster ihn träfe.
-    assert outside_allowed(["src/notiz_api/x.py"], ["**"], sensitive=["src/notiz_api/x.py"]) == [
-        "src/notiz_api/x.py"
+    # A sensitive path stays blocked even if an allowed pattern would match it.
+    assert outside_allowed(["src/notes_api/x.py"], ["**"], sensitive=["src/notes_api/x.py"]) == [
+        "src/notes_api/x.py"
     ]
 
 
 def test_first_commit_must_touch_only_tests():
-    assert first_commit_is_test_only([["tests/test_notes.py"], ["src/notiz_api/notes.py"]], ["tests/**"])
+    assert first_commit_is_test_only([["tests/test_notes.py"], ["src/notes_api/notes.py"]], ["tests/**"])
     assert not first_commit_is_test_only([["tests/test_notes.py", "src/a.py"], ["src/b.py"]], ["tests/**"])
-    assert not first_commit_is_test_only([["tests/test_notes.py"]], ["tests/**"])  # nur ein Commit
-    assert not first_commit_is_test_only([[], ["src/b.py"]], ["tests/**"])  # leerer erster Commit
+    assert not first_commit_is_test_only([["tests/test_notes.py"]], ["tests/**"])  # only one commit
+    assert not first_commit_is_test_only([[], ["src/b.py"]], ["tests/**"])  # empty first commit
 
 
-def test_route_kurz_only_without_sensitive_paths_below_public():
+def test_route_short_only_without_sensitive_paths_below_public():
     sensitive = [".baseline/**", "uv.lock"]
-    tracked = ["src/notiz_api/app.py", "tests/test_app.py", ".baseline/project.json", "uv.lock"]
-    assert route_problem("kurz", "internal", ALLOWED, sensitive, tracked) is None
-    assert route_problem("kurz", "hobby", ALLOWED, sensitive, tracked) is None
-    assert "public" in route_problem("kurz", "public", ALLOWED, sensitive, tracked)
-    assert "uv.lock" in route_problem("kurz", "internal", ["**"], sensitive, tracked)
-    # voll ist nicht gebaut; die Karte liefe sonst ohne Review durch.
-    assert "not built" in route_problem("voll", "internal", ALLOWED, sensitive, tracked)
+    tracked = ["src/notes_api/app.py", "tests/test_app.py", ".baseline/project.json", "uv.lock"]
+    assert route_problem("short", "internal", ALLOWED, sensitive, tracked) is None
+    assert route_problem("short", "hobby", ALLOWED, sensitive, tracked) is None
+    assert "public" in route_problem("short", "public", ALLOWED, sensitive, tracked)
+    assert "uv.lock" in route_problem("short", "internal", ["**"], sensitive, tracked)
+    # full is not built; the card would otherwise run through without review.
+    assert "not built" in route_problem("full", "internal", ALLOWED, sensitive, tracked)
     assert "not built" in route_problem("", "internal", ALLOWED, sensitive, tracked)
 
 
@@ -70,13 +70,13 @@ def test_lockfiles_are_found_at_any_depth():
 
 def test_exit_code_and_report_of_a_scanner_must_agree():
     assert scan_consistent(0, [])
-    assert not scan_consistent(0, None)          # sauber gemeldet, aber kein lesbarer Bericht
+    assert not scan_consistent(0, None)          # reported clean, but no readable report
     assert scan_consistent(1, [{"rule": "x"}])
-    assert not scan_consistent(1, [])            # Funde gemeldet, Bericht leer
-    assert not scan_consistent(1, None)          # Funde gemeldet, Bericht fehlt
-    assert not scan_consistent(2, [])            # unbekannter Exit-Code
-    assert not scan_consistent(None, [])         # Scanner hat kein Ergebnis gemeldet
-    assert not scan_consistent(128, None)        # 128 gilt nur für den Scanner, der es kennt
+    assert not scan_consistent(1, [])            # findings reported, report empty
+    assert not scan_consistent(1, None)          # findings reported, report missing
+    assert not scan_consistent(2, [])            # unknown exit code
+    assert not scan_consistent(None, [])         # scanner reported no result
+    assert not scan_consistent(128, None)        # 128 only counts for the scanner that knows it
     assert scan_consistent(128, None, no_packages_code=128, packages_expected=False)
     assert not scan_consistent(128, None, no_packages_code=128, packages_expected=True)
 
@@ -87,7 +87,7 @@ def test_threshold_depends_on_tier_not_on_scanner():
     assert above_threshold("high", "internal")
     assert not above_threshold("medium", "internal")
     assert above_threshold("high", "public")
-    # Unbekannte Schwere zählt vorsichtshalber wie hoch.
+    # Unknown severity counts as high, to be safe.
     assert above_threshold("unknown", "internal")
     assert not above_threshold("unknown", "hobby")
 
@@ -106,7 +106,7 @@ def test_gitleaks_findings_are_critical_and_carry_no_secret():
         {
             "RuleID": "github-pat",
             "Description": "Uncovered a GitHub Personal Access Token",
-            "File": "src/notiz_api/settings.py",
+            "File": "src/notes_api/settings.py",
             "StartLine": 4,
             "Secret": "REDACTED",
             "Match": "TOKEN = REDACTED",
@@ -115,7 +115,7 @@ def test_gitleaks_findings_are_critical_and_carry_no_secret():
     (f,) = parse_gitleaks(report)
     assert f["tool"] == "gitleaks"
     assert f["rule"] == "github-pat"
-    assert f["file"] == "src/notiz_api/settings.py"
+    assert f["file"] == "src/notes_api/settings.py"
     assert f["line"] == 4
     assert f["severity"] == "critical"
     assert "Secret" not in f and "Match" not in f
@@ -166,16 +166,16 @@ def test_osv_without_results():
 def test_tests_ran_only_with_a_verdict_of_the_test_command():
     assert ran({"sync": 0, "pytest": 0})
     assert ran({"sync": 0, "pytest": 1})
-    assert ran({"sync": 0, "pytest": 5})       # keine Tests gefunden: ein Urteil, nicht grün
-    assert not ran({})                          # kein Ergebnis
-    assert not ran({"sync": 91, "pytest": -1})  # Stand unvollständig
-    assert not ran({"sync": 2, "pytest": -1})   # Umgebung nicht aufgebaut
-    assert not ran({"sync": 0, "pytest": 126})  # nicht ausführbar
-    assert not ran({"sync": 0, "pytest": 127})  # nicht gefunden
-    assert not ran({"sync": 0, "pytest": 137})  # von einem Signal beendet
+    assert ran({"sync": 0, "pytest": 5})       # no tests found: a verdict, not green
+    assert not ran({})                          # no result
+    assert not ran({"sync": 91, "pytest": -1})  # tree incomplete
+    assert not ran({"sync": 2, "pytest": -1})   # environment not set up
+    assert not ran({"sync": 0, "pytest": 126})  # not executable
+    assert not ran({"sync": 0, "pytest": 127})  # not found
+    assert not ran({"sync": 0, "pytest": 137})  # killed by a signal
 
 
-# ---------- Karte
+# ---------- Card
 
 
 def test_a_complete_card_has_no_problems():
@@ -183,19 +183,19 @@ def test_a_complete_card_has_no_problems():
 
 
 def test_plain_branch_names_pass():
-    for name in ("karte/k1", "karte/k3-notiz-loeschen", "feature_1", "a/b/c", "v1.2"):
+    for name in ("card/k1", "card/k3-delete-note", "feature_1", "a/b/c", "v1.2"):
         assert branch_problem(name) is None, name
 
 
 def test_branch_names_with_shell_or_ref_syntax_are_refused():
-    for name in ("karte/k1; touch x", "karte/$(id)", "karte/`id`", "karte/k1 x", "karte/k1\nid",
-                 "-q", "--upload-pack=x", "karte/-x", ".hidden", "karte//k1", "/karte", "karte/",
-                 "a..b", "karte/k1.lock", "karte/k1.", "refs/heads/x:main", "karte/k1~1", "karte/ä"):
+    for name in ("card/k1; touch x", "card/$(id)", "card/`id`", "card/k1 x", "card/k1\nid",
+                 "-q", "--upload-pack=x", "card/-x", ".hidden", "card//k1", "/card", "card/",
+                 "a..b", "card/k1.lock", "card/k1.", "refs/heads/x:main", "card/k1~1", "card/ä"):
         assert branch_problem(name) is not None, name
 
 
 def test_a_card_with_an_unsafe_branch_is_incomplete():
-    problems = card_problems({**CARD, "branch": "karte/k1; touch x"}, "K1")
+    problems = card_problems({**CARD, "branch": "card/k1; touch x"}, "K1")
     assert len(problems) == 1 and "branch" in problems[0]
-    # Ein fehlender Branch wird einmal gemeldet, nicht zweimal.
+    # A missing branch is reported once, not twice.
     assert card_problems({**CARD, "branch": ""}, "K1") == ["branch missing or empty"]

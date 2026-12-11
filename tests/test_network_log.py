@@ -1,11 +1,11 @@
-"""Netzwerk-Protokoll der Sandbox: Was `sbx policy log` meldet, kommt als Ereignis ins Protokoll."""
+"""Network log of the sandbox: what `sbx policy log` reports goes into the event log as an event."""
 
 import json
 
 import pytest
 
-from kreislauf.checks import parse_policy_log
-from kreislauf.cycle import Cycle, Result
+from baseline.checks import parse_policy_log
+from baseline.cycle import Cycle, Result
 
 RAW = json.dumps({
     "allowed": [
@@ -14,7 +14,7 @@ RAW = json.dumps({
          "last_seen": "2026-11-21T11:18:59.325605+01:00"},
         {"sandbox_id": "demo-j1-k1", "host": "api.anthropic.com:443", "proxy_type": "forward",
          "count": 9, "first_seen": "2026-11-21T11:18:40+01:00", "last_seen": "2026-11-21T11:19:10+01:00"},
-        {"sandbox_id": "andere", "host": "example.org:443", "proxy_type": "forward", "count": 1},
+        {"sandbox_id": "other", "host": "example.org:443", "proxy_type": "forward", "count": 1},
     ],
     "blocked": [
         {"sandbox_id": "demo-j1-k1", "host": "evil.example:443", "proxy_type": "forward",
@@ -46,7 +46,7 @@ def test_empty_log_is_valid_and_means_no_traffic():
     assert parse_policy_log('{"allowed": null}', "x") == {"allowed": [], "blocked": []}
 
 
-@pytest.mark.parametrize("text", ["", "kein json", "[]", '{"allowed": 3, "blocked": []}',
+@pytest.mark.parametrize("text", ["", "no json", "[]", '{"allowed": 3, "blocked": []}',
                                   '{"allowed": ["x"], "blocked": []}'])
 def test_unreadable_log_raises(text):
     with pytest.raises(ValueError):
@@ -87,7 +87,7 @@ def test_observation_lands_in_the_log_with_sandbox_and_column(project):
     assert ev["cumulative"] is True
 
 
-@pytest.mark.parametrize("result", [Result(1, "", "error: not signed in to Docker"), Result(0, "kaputt", "")])
+@pytest.mark.parametrize("result", [Result(1, "", "error: not signed in to Docker"), Result(0, "broken", "")])
 def test_missing_log_is_recorded_and_does_not_stop_the_cycle(project, result):
     cycle = Cycle(project, "j1", sh=FakeSh(result))
     cycle.observe_network("K1", "gate", "demo-j1-k1-gate-1")
@@ -98,7 +98,7 @@ def test_missing_log_is_recorded_and_does_not_stop_the_cycle(project, result):
     assert "allowed" not in event["evidence"]
 
 
-BAD_COUNT = json.dumps({"allowed": [{"sandbox_id": "demo-j1-k1", "host": "pypi.org:443", "count": "viele"}],
+BAD_COUNT = json.dumps({"allowed": [{"sandbox_id": "demo-j1-k1", "host": "pypi.org:443", "count": "many"}],
                         "blocked": []})
 
 

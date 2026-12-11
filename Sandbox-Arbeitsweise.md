@@ -146,10 +146,10 @@ Sitzungsverlauf und Memory aus einer Sandbox sind vom Agenten geschriebener Text
 - **`sbx rm` löscht den Klon und den Sitzungsverlauf.** Vorher abholen. Abgeholte Branches bleiben unter `refs/sandboxes/<auftrag>/` erhalten; die Sitzung lässt sich danach nicht mehr mit `--resume` fortsetzen (siehe „Was beim Löschen verloren geht").
 - **Anmeldung abgelaufen** („OAuth session expired"): einmal `/login` in einer beliebigen Sandbox, das gilt dann für alle.
 - **Ein Host ist gesperrt** (Antwort 403): `sbx policy log` zeigt, was geblockt wurde. Freigaben bewusst und möglichst nur für die eine Sandbox setzen.
-- **Nach einem `sbx`-Update** die Vorlage neu bauen und den Tag nachziehen: in `kreislauf/cycle.py` (`WORK_TEMPLATE`) und `Kreislauf.md`:
+- **Nach einem `sbx`-Update** die Vorlage neu bauen und den Tag nachziehen: in `baseline/cycle.py` (`WORK_TEMPLATE`) und `Kreislauf.md`:
 
 ```bash
-werkzeuge/sandbox-template-build.sh <tag>
+tools/sandbox-template-build.sh <tag>
 ```
 
 - **Mehrere Sandboxes** für dasselbe Projekt gleichzeitig sind möglich; jede hat ihren eigenen Klon und ihren eigenen Remote.
@@ -158,7 +158,7 @@ werkzeuge/sandbox-template-build.sh <tag>
 
 Erprobt am 2026-11-20 an einem Beispielprojekt.
 
-- **Scan-Vorlage** `baseline-scan:2026-11-20`: Gitleaks, OSV-Scanner und Syft auf dem Standard-Image des Agenten `shell`, ohne Claude Code. Gebaut mit `werkzeuge/scan-template-build.sh` in diesem Projekt. Sandbox daraus:
+- **Scan-Vorlage** `baseline-scan:2026-11-20`: Gitleaks, OSV-Scanner und Syft auf dem Standard-Image des Agenten `shell`, ohne Claude Code. Gebaut mit `tools/scan-template-build.sh` in diesem Projekt. Sandbox daraus:
 
 ```bash
 sbx create --clone --pull never -t baseline-scan:2026-11-20 --name <name> shell <projektpfad>
@@ -167,7 +167,7 @@ sbx create --clone --pull never -t baseline-scan:2026-11-20 --name <name> shell 
 - **Einen abgeholten Commit in die Scan-Sandbox bringen:** Der Projektordner ist dort unter `/run/sandbox/source` lesbar, samt `.git` und den abgeholten Commits. `git -c safe.directory='*' --git-dir=/run/sandbox/source/.git archive <commit> | tar -x -C ~/scan` legt genau diesen Stand ab.
 - **Der OSV-Scanner braucht den Offline-Modus** (`--offline-vulnerabilities --download-offline-databases`), weil die Policy `balanced` `api.osv.dev` sperrt. Der Download der Datenbank dauert wenige Sekunden.
 - **Befehl mit Argumenten übergeben:** `sbx exec -w <projektpfad> <auftrag> claude … -p "<Auftrag>"` erspart das Quoting von `sh -c`.
-- **Der ganze Ablauf als Skript:** `python3 -m kreislauf run …`, siehe `Kreislauf.md`. Das Skript legt je Karte eine Arbeits-Sandbox und frische Prüf- und Scan-Sandboxes an. `cleanup` löscht nur die Prüf- und Scan-Sandboxes.
+- **Der ganze Ablauf als Skript:** `python3 -m baseline run …`, siehe `Kreislauf.md`. Das Skript legt je Karte eine Arbeits-Sandbox und frische Prüf- und Scan-Sandboxes an. `cleanup` löscht nur die Prüf- und Scan-Sandboxes.
 
 ## Nachsehen
 

@@ -1,10 +1,10 @@
-"""Der Merge braucht ein grünes Gate und die Entscheidung des Menschen für genau den
-geprüften Commit. `main` ist danach entweder gemergt und grün oder unverändert."""
+"""The merge needs a green gate and the human's decision for exactly the commit
+that was checked. Afterwards `main` is either merged and green or unchanged."""
 
 import pytest
 
 from helpers import gate_result, git, make_cycle, to_approval
-from kreislauf.cycle import Result, Sh, Stop
+from baseline.cycle import Result, Sh, Stop
 
 
 @pytest.fixture
@@ -34,14 +34,14 @@ def test_no_merge_without_decision(cycle):
 
 
 def test_no_merge_on_a_decision_that_is_not_from_the_human(cycle):
-    cycle.decide("K1", "approval", "approved", "sieht gut aus", actor="coordinator")
+    cycle.decide("K1", "approval", "approved", "looks good", actor="coordinator")
     with pytest.raises(Stop):
         cycle.merge("K1")
     assert not merged(cycle)
 
 
 def test_no_merge_on_rejection(cycle):
-    cycle.decide("K1", "approval", "rejected", "nein")
+    cycle.decide("K1", "approval", "rejected", "no")
     assert cycle.column("K1") == "parked"
     with pytest.raises(Stop):
         cycle.merge("K1")
@@ -49,9 +49,9 @@ def test_no_merge_on_rejection(cycle):
 
 
 def test_no_merge_when_the_commit_changed_after_the_decision(cycle):
-    cycle.decide("K1", "approval", "approved", "ja")
+    cycle.decide("K1", "approval", "approved", "yes")
     state = cycle.state("K1")
-    state["head"] = state["base"]  # ein anderer Stand als der freigegebene
+    state["head"] = state["base"]  # a different tree than the approved one
     cycle.save_state("K1", state)
     with pytest.raises(Stop):
         cycle.merge("K1")
@@ -59,7 +59,7 @@ def test_no_merge_when_the_commit_changed_after_the_decision(cycle):
 
 
 def test_merge_after_human_approval_for_this_commit(cycle):
-    cycle.decide("K1", "approval", "approved", "ja")
+    cycle.decide("K1", "approval", "approved", "yes")
     cycle.merge("K1")
     assert merged(cycle)
     events = [e["event"] for e in cycle.log.read()]
@@ -67,17 +67,17 @@ def test_merge_after_human_approval_for_this_commit(cycle):
     assert cycle.column("K1") == "merged"
 
 
-# ---------- Die Karte muss in der Freigabe stehen, das Gate für diesen Commit grün sein
+# ---------- The card must be in approval, the gate green for this commit
 
 
 def test_no_decision_for_a_card_that_is_not_in_approval(tmp_path):
-    """Eine Karte, die im Gate angehalten hat, lässt sich nicht freigeben und nicht mergen."""
+    """A card that halted in the gate can be neither approved nor merged."""
     c = make_cycle(tmp_path)
     head = c.state("K1")["head"]
     c.init()
     c.log.write("card_moved", card="K1", column="gate", actor="script", commit=head)
     with pytest.raises(Stop):
-        c.decide("K1", "approval", "approved", "ja")
+        c.decide("K1", "approval", "approved", "yes")
     assert c.events("K1", "decision") == []
     with pytest.raises(Stop):
         c.merge("K1")
@@ -87,7 +87,7 @@ def test_no_decision_for_a_card_that_is_not_in_approval(tmp_path):
 def test_no_merge_when_the_gate_was_not_green(tmp_path):
     c = make_cycle(tmp_path)
     to_approval(c, gate_ok=False)
-    c.decide("K1", "approval", "approved", "ja")
+    c.decide("K1", "approval", "approved", "yes")
     with pytest.raises(Stop):
         c.merge("K1")
     assert not merged(c)
@@ -97,16 +97,16 @@ def test_no_merge_when_the_green_gate_was_for_another_commit(tmp_path):
     c = make_cycle(tmp_path)
     head = c.state("K1")["head"]
     c.init()
-    gate_result(c, c.state("K1")["base"], ok=True)  # grün, aber für einen anderen Stand
+    gate_result(c, c.state("K1")["base"], ok=True)  # green, but for a different tree
     c.log.write("card_moved", card="K1", column="approval", actor="script", commit=head)
-    c.decide("K1", "approval", "approved", "ja")
+    c.decide("K1", "approval", "approved", "yes")
     with pytest.raises(Stop):
         c.merge("K1")
     assert not merged(c)
 
 
 def test_no_second_merge_of_a_merged_card(cycle):
-    cycle.decide("K1", "approval", "approved", "ja")
+    cycle.decide("K1", "approval", "approved", "yes")
     cycle.merge("K1")
     after = main_head(cycle)
     with pytest.raises(Stop):
@@ -114,13 +114,13 @@ def test_no_second_merge_of_a_merged_card(cycle):
     assert main_head(cycle) == after
 
 
-# ---------- Rote Tests nach dem Merge
+# ---------- Red tests after the merge
 
 
 def test_red_tests_after_the_merge_roll_it_back(cycle):
     before = main_head(cycle)
     cycle.cfg["test_command"] = "false"
-    cycle.decide("K1", "approval", "approved", "ja")
+    cycle.decide("K1", "approval", "approved", "yes")
     with pytest.raises(Stop):
         cycle.merge("K1")
     assert main_head(cycle) == before
@@ -134,26 +134,26 @@ def test_red_tests_after_the_merge_roll_it_back(cycle):
 
 def test_after_a_rollback_the_old_decision_no_longer_counts(cycle):
     cycle.cfg["test_command"] = "false"
-    cycle.decide("K1", "approval", "approved", "ja")
+    cycle.decide("K1", "approval", "approved", "yes")
     with pytest.raises(Stop):
         cycle.merge("K1")
     cycle.cfg["test_command"] = "true"
-    with pytest.raises(Stop):  # dieselbe Entscheidung reicht nicht für einen zweiten Versuch
+    with pytest.raises(Stop):  # the same decision is not enough for a second attempt
         cycle.merge("K1")
     assert not merged(cycle)
-    cycle.decide("K1", "approval", "approved", "ja, noch einmal")
+    cycle.decide("K1", "approval", "approved", "yes, once more")
     cycle.merge("K1")
     assert merged(cycle)
     assert cycle.column("K1") == "merged"
 
 
-# ---------- Jede Bindung an den Commit einzeln
+# ---------- Each binding to the commit separately
 
 
 def test_a_decision_for_another_commit_does_not_count(cycle):
     other = cycle.state("K1")["base"]
     cycle.log.write("decision", card="K1", column="approval", actor="human", commit=other,
-                    reason="ja", evidence={"verdict": "approved"})
+                    reason="yes", evidence={"verdict": "approved"})
     with pytest.raises(Stop):
         cycle.merge("K1")
     checked = merge_conditions(cycle)
@@ -169,7 +169,7 @@ def test_a_card_that_entered_approval_with_another_commit_does_not_merge(tmp_pat
     gate_result(c, head, ok=True)
     c.log.write("card_moved", card="K1", column="approval", actor="script", commit=c.state("K1")["base"])
     c.log.write("decision", card="K1", column="approval", actor="human", commit=head,
-                reason="ja", evidence={"verdict": "approved"})
+                reason="yes", evidence={"verdict": "approved"})
     with pytest.raises(Stop):
         c.merge("K1")
     checked = merge_conditions(c)
@@ -177,18 +177,18 @@ def test_a_card_that_entered_approval_with_another_commit_does_not_merge(tmp_pat
     assert not merged(c)
 
 
-# ---------- Abbruch der Tests auf dem Mac
+# ---------- Abort of the tests on the Mac
 
 
 def test_a_timeout_returns_text_not_bytes():
-    result = Sh().run(["sh", "-c", "echo teilweise; sleep 5"], timeout=0.5)
-    assert result.rc == 124 and result.out == "teilweise\n"
+    result = Sh().run(["sh", "-c", "echo partial; sleep 5"], timeout=0.5)
+    assert result.rc == 124 and result.out == "partial\n"
 
 
 def test_a_timeout_of_the_host_tests_rolls_the_merge_back(cycle):
     before = main_head(cycle)
-    cycle.sh.on(("sh", "-c"), Result(124, "teilweise\n", "Zeitlimit nach 900 s"))
-    cycle.decide("K1", "approval", "approved", "ja")
+    cycle.sh.on(("sh", "-c"), Result(124, "partial\n", "time limit after 900 s"))
+    cycle.decide("K1", "approval", "approved", "yes")
     with pytest.raises(Stop):
         cycle.merge("K1")
     assert main_head(cycle) == before and not merged(cycle)
@@ -202,21 +202,21 @@ def test_an_abort_during_the_host_tests_rolls_the_merge_back(cycle):
         raise KeyboardInterrupt
 
     cycle.sh.on(("sh", "-c"), ctrl_c)
-    cycle.decide("K1", "approval", "approved", "ja")
+    cycle.decide("K1", "approval", "approved", "yes")
     with pytest.raises(KeyboardInterrupt):
         cycle.merge("K1")
     assert main_head(cycle) == before and not merged(cycle)
     assert merge_conditions(cycle)["merge_rolled_back"] is True
     cycle.sh.on(("sh", "-c"), Result(0, "", ""))
-    with pytest.raises(Stop):  # die Karte steht neu in der Freigabe und braucht eine neue Entscheidung
+    with pytest.raises(Stop):  # the card is back in approval and needs a new decision
         cycle.merge("K1")
     assert not merged(cycle)
 
 
 def test_a_merge_left_on_main_by_a_killed_run_is_not_reported_as_rolled_back(cycle):
-    """Der Prozess wurde in den Tests abgeschossen: `main` trägt den Merge, das Protokoll nichts."""
-    cycle.decide("K1", "approval", "approved", "ja")
-    git(cycle.project, "merge", "-q", "--no-ff", "-m", "Karte K1", cycle.state("K1")["head"])
+    """The process was killed during the tests: `main` carries the merge, the log nothing."""
+    cycle.decide("K1", "approval", "approved", "yes")
+    git(cycle.project, "merge", "-q", "--no-ff", "-m", "Card K1", cycle.state("K1")["head"])
     left = main_head(cycle)
     cycle.cfg["test_command"] = "false"
     with pytest.raises(Stop):

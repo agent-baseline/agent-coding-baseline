@@ -1,0 +1,3 @@
+# Ends up in the sandbox as ~/.config/uv/uv.toml (sandbox-template-build.sh).
+# Projects with uv.lock also need the same value in their own uv.toml.
+exclude-newer = "7 days"

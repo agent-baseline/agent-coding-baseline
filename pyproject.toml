@@ -1,21 +1,21 @@
 [project]
 name = "agent-coding-baseline"
 version = "0.1.0"
-description = "Sicherheits-Baseline für die Entwicklung mit Coding-Agenten: Konzept, Kreislauf-Skript, Sandbox-Vorlagen"
+description = "Security baseline for development with coding agents: concept, cycle script, sandbox templates"
 requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
-# Das Kreislauf-Skript kommt mit der Standardbibliothek aus.
+# The cycle script needs only the standard library.
 dependencies = []
 
 [dependency-groups]
-# Nur für die Tests des Skripts.
+# Only for the script's tests.
 dev = [
     "pytest>=8",
 ]
 
 [tool.uv]
-# Kein installierbares Paket: `python3 -m kreislauf` läuft aus dem Projektordner.
+# Not an installable package: `python3 -m baseline` runs from the project folder.
 package = false
 
 [tool.pytest.ini_options]

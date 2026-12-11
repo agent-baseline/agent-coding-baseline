@@ -1,7 +1,7 @@
-"""`cost_usd` in `run_ended`: die Kostenangabe aus der Ausgabe des Agenten.
+"""`cost_usd` in `run_ended`: the cost figure from the agent's output.
 
-Der Wert ist eine Angabe des Agenten, keine Beobachtung. Ins Protokoll kommt er
-nur als endliche Zahl ab 0; alles andere wird zu ``None``.
+The value is a claim of the agent, not an observation. It goes into the log only
+as a finite number from 0 upwards; everything else becomes ``None``.
 """
 
 import json
@@ -9,7 +9,7 @@ import json
 import pytest
 
 from helpers import Sandboxes, make_cycle, release
-from kreislauf.cycle import Result
+from baseline.cycle import Result
 
 
 @pytest.fixture
@@ -20,13 +20,13 @@ def c(tmp_path):
 
 
 def reply(**fields) -> Result:
-    """Ausgabe eines Agentenlaufs wie in ``helpers.Sandboxes``, mit zusätzlichen Feldern."""
-    done = {"result": "fertig", "session_id": "s1", "usage": {"input_tokens": 1}, **fields}
+    """Output of an agent run as in ``helpers.Sandboxes``, with additional fields."""
+    done = {"result": "done", "session_id": "s1", "usage": {"input_tokens": 1}, **fields}
     return Result(0, json.dumps(done), "")
 
 
 def agent_run_ended(cycle) -> dict:
-    """``evidence`` des ersten beendeten Agentenlaufs der Karte."""
+    """``evidence`` of the card's first finished agent run."""
     runs = [e for e in cycle.events("K1", "run_ended") if e["actor"] == "implementer"]
     return runs[0]["evidence"]
 
@@ -51,8 +51,8 @@ def test_a_run_without_a_cost_has_none(c):
 
 @pytest.mark.parametrize(
     "value",
-    ["0.43", "viel", True, [0.43], {"usd": 0.43}, -1, float("nan"), float("inf")],
-    ids=["text-zahl", "text", "bool", "liste", "objekt", "negativ", "nan", "unendlich"],
+    ["0.43", "a lot", True, [0.43], {"usd": 0.43}, -1, float("nan"), float("inf")],
+    ids=["text-number", "text", "bool", "list", "object", "negative", "nan", "infinite"],
 )
 def test_only_a_finite_number_from_zero_is_taken_over(c, value):
     Sandboxes(c).agent = [reply(total_cost_usd=value)]
@@ -61,7 +61,7 @@ def test_only_a_finite_number_from_zero_is_taken_over(c, value):
 
 
 def test_the_protocol_stays_strict_json_with_an_odd_cost(c):
-    """NaN und Infinity sind kein JSON; ein Board im Browser könnte die Zeile nicht lesen."""
+    """NaN and Infinity are not JSON; a board in the browser could not read the line."""
     Sandboxes(c).agent = [reply(total_cost_usd=float("nan"))]
     c.run("K1")
 

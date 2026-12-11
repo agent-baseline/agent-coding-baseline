@@ -1,0 +1,4 @@
+# Ends up in the sandbox as ~/.npmrc (sandbox-template-build.sh).
+# min-release-age takes effect only from npm 11.10; the script therefore upgrades npm.
+min-release-age=7
+ignore-scripts=true

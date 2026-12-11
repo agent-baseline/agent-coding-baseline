@@ -1,6 +1,6 @@
 # Workflow für agentische Entwicklung: Entwurf
 
-Entwurf vom 2026-11-19, Stand 2026-11-20. **Gebaut und einmal ausgeführt ist nur der Durchstich ohne Oberfläche:** Umsetzung, Prüfung von außen, Gate, Rücklauf und Freigabe für die Route `kurz` (Skript `kreislauf/`, Bedienung in `Kreislauf.md`). Analyse, Review, Board und alles Übrige sind Entwurf. Was an echten Läufen erprobt ist, steht in `Kreislauf.md` unter „Grenzen".
+Entwurf vom 2026-11-19, Stand 2026-11-20. **Gebaut und einmal ausgeführt ist nur der Durchstich ohne Oberfläche:** Umsetzung, Prüfung von außen, Gate, Rücklauf und Freigabe für die Route `kurz` (Skript `baseline/`, Bedienung in `Kreislauf.md`). Analyse, Review, Board und alles Übrige sind Entwurf. Was an echten Läufen erprobt ist, steht in `Kreislauf.md` unter „Grenzen".
 
 Das Sicherheitskonzept steht in `Konzept.md`. Dieses Dokument beschreibt, wie daraus ein Ablauf wird, der Qualität und Sicherheit bei jedem Arbeitspaket prüft, und wie ein Kanban-Board ihn sichtbar macht.
 
@@ -116,9 +116,9 @@ Ereignisarten im ersten Wurf: `card_created`, `card_moved`, `card_returned`, `co
 
 Felder im ersten Wurf: `ts`, `project`, `host`, `job`, `card`, `event`, `column`, `actor`, `model`, `effort`, `sandbox`, `commit`, `source`, `reason`, `evidence`, `tokens`.
 
-Beim Bau am 2026-11-20 festgelegt: Die Spalten heißen im Protokoll englisch (`decomposition`, `implementation`, `gate`, `approval`, `merged`). Der Bericht des Agenten steht als `evidence.claim` am Ereignis `run_ended`. Neu ist die Ereignisart `fault_injected` für den Trockenlauf. `subagent` wird noch nicht geschrieben. Am 2026-11-21 kamen `card_halted` und `card_resumed` für den Zustandsautomaten dazu. Die Tabelle der Felder und Ereignisse steht in `Kreislauf.md`, ein Beispiel unter `beispiele/trockenlauf-1/`.
+Beim Bau am 2026-11-20 festgelegt: Die Spalten heißen im Protokoll englisch (`decomposition`, `implementation`, `gate`, `approval`, `merged`). Der Bericht des Agenten steht als `evidence.claim` am Ereignis `run_ended`. Neu ist die Ereignisart `fault_injected` für den Trockenlauf. `subagent` wird noch nicht geschrieben. Am 2026-11-21 kamen `card_halted` und `card_resumed` für den Zustandsautomaten dazu. Die Tabelle der Felder und Ereignisse steht in `Kreislauf.md`, ein Beispiel unter `examples/dry-run-1/`.
 
-Am 2026-11-21 ergänzt: die Ereignisart `network_observed`. Nach jedem Lauf in einer Sandbox schreibt das Skript die angesprochenen Ziele im Netz ins Protokoll, erlaubte und gesperrte, aus `sbx policy log`. Stand: seit dem 2026-11-21 in echten Läufen des Kreislaufs entstanden, auch mit gesperrten Zielen (Läufe `lauf-2` bis `lauf-4`, davon `lauf-3` unter `beispiele/lauf-3/`; auch auf einem zweiten Rechner). Das Beispielprotokoll unter `beispiele/trockenlauf-1/` enthält es nicht.
+Am 2026-11-21 ergänzt: die Ereignisart `network_observed`. Nach jedem Lauf in einer Sandbox schreibt das Skript die angesprochenen Ziele im Netz ins Protokoll, erlaubte und gesperrte, aus `sbx policy log`. Stand: seit dem 2026-11-21 in echten Läufen des Kreislaufs entstanden, auch mit gesperrten Zielen (Läufe `lauf-2` bis `lauf-4`, davon `lauf-3` unter `examples/run-3/`; auch auf einem zweiten Rechner). Das Beispielprotokoll unter `examples/dry-run-1/` enthält es nicht.
 
 ## Sandbox-Vorlagen
 
@@ -127,7 +127,7 @@ Am 2026-11-21 ergänzt: die Ereignisart `network_observed`. Nach jedem Lauf in e
 | Arbeits-Vorlage | wie `baseline-claude` heute, dazu Compiler und `gitleaks` für den Hook | Analyse, Umsetzung, Review |
 | Scan-Vorlage | Gitleaks, OSV-Scanner, Semgrep, Syft; kein Claude, keine Anmeldung | Gate |
 
-Gebaut ist die Scan-Vorlage `baseline-scan:2026-11-20` aus dem Standard-Image des Agenten `shell`, mit Gitleaks 8.30.1, OSV-Scanner 2.7.1 und Syft 1.57.1 (`werkzeuge/scan-template-build.sh`). Semgrep fehlt noch. Aus derselben Vorlage entsteht die Prüf-Sandbox, in der die Tests laufen; sie bringt uv und Python mit, aber kein Modell. Die Arbeits-Vorlage ist unverändert.
+Gebaut ist die Scan-Vorlage `baseline-scan:2026-11-20` aus dem Standard-Image des Agenten `shell`, mit Gitleaks 8.30.1, OSV-Scanner 2.7.1 und Syft 1.57.1 (`tools/scan-template-build.sh`). Semgrep fehlt noch. Aus derselben Vorlage entsteht die Prüf-Sandbox, in der die Tests laufen; sie bringt uv und Python mit, aber kein Modell. Die Arbeits-Vorlage ist unverändert.
 
 Das Gate läuft auf dem abgeholten Commit in einer frischen Scan-Sandbox, die der Umsetzer nie berührt hat. Fremder Code wird dadurch nie auf dem Mac ausgeführt, und die Scanner sind selbst isoliert.
 
@@ -144,18 +144,18 @@ Vorerst ist dieses lokale Gate das verbindliche. Der GitHub-Workflow aus Schicht
 Entschieden (2026-11-22):
 
 - **Grundlage wird ein Server aus der Standardbibliothek,** der nur das Ereignisprotokoll eines Auftrags liest. FastAPI entfällt damit; das Board bleibt ohne Abhängigkeiten.
-- **Das Board bleibt vorerst nur lesend.** Entscheidungen des Menschen hält weiter `kreislauf decide` fest. Ein schreibender Endpunkt macht den Browser zum Teil der Freigabe und braucht eigenen Schutz; das Schreiben ins Protokoll ist zurückgestellt, nicht verworfen.
+- **Das Board bleibt vorerst nur lesend.** Entscheidungen des Menschen hält weiter `baseline decide` fest. Ein schreibender Endpunkt macht den Browser zum Teil der Freigabe und braucht eigenen Schutz; das Schreiben ins Protokoll ist zurückgestellt, nicht verworfen.
 
 Entschieden (2026-11-23), ändert die Entscheidung vom 2026-11-22 in zwei Punkten:
 
-- **Das Board folgt dem Zuschnitt einer FastAPI-Variante,** die beim Hackathon gezeigt wurde: Server mit FastAPI in eigener Umgebung unter `board/`, Oberfläche mit React und Vite unter `web/`, Live-Stream per Server-Sent Events. FastAPI und ein Build-Schritt mit npm sind für das Board angenommen; `kreislauf/` bleibt ohne Abhängigkeiten und importiert `board/` nicht.
-- **Schreiben nur auf Wunsch.** Ohne `--actions` bleibt das Board lesend. Mit `--actions` ruft es `kreislauf release`, `decide`, `run` und `resume` als Unterprozess auf; Merge und Push gibt es aus dem Browser nicht. Das weicht von zwei Punkten oben ab: „Freigeben" ist dann nicht mehr die einzige Aktion, und `run` und `resume` starten über `kreislauf` auch Agentenläufe.
+- **Das Board folgt dem Zuschnitt einer FastAPI-Variante,** die beim Hackathon gezeigt wurde: Server mit FastAPI in eigener Umgebung unter `board/`, Oberfläche mit React und Vite unter `web/`, Live-Stream per Server-Sent Events. FastAPI und ein Build-Schritt mit npm sind für das Board angenommen; `baseline/` bleibt ohne Abhängigkeiten und importiert `board/` nicht.
+- **Schreiben nur auf Wunsch.** Ohne `--actions` bleibt das Board lesend. Mit `--actions` ruft es `baseline release`, `decide`, `run` und `resume` als Unterprozess auf; Merge und Push gibt es aus dem Browser nicht. Das weicht von zwei Punkten oben ab: „Freigeben" ist dann nicht mehr die einzige Aktion, und `run` und `resume` starten über `baseline` auch Agentenläufe.
 
 Entschieden (2026-12-11):
 
 - **Das Board kommt als eigener Pull Request in dieses Repository.** Er wird geprüft wie jeder Fremdbeitrag und läuft durch das Security-Gate.
-- **Abnahmebedingungen für diesen Pull Request:** Schutz der schreibenden Aufrufe (Token der Sitzung, Prüfung von Origin und Host-Header), die npm-Pakete gehen durch das Gate, `kreislauf/` importiert `board/` nicht.
-- Die Aufrufe von `kreislauf` im Board folgen dem Paketnamen nach der Umstellung des Kerns auf Englisch; deshalb kommt der Pull Request nach dieser Umstellung.
+- **Abnahmebedingungen für diesen Pull Request:** Schutz der schreibenden Aufrufe (Token der Sitzung, Prüfung von Origin und Host-Header), die npm-Pakete gehen durch das Gate, `baseline/` importiert `board/` nicht.
+- Die Aufrufe von `baseline` im Board folgen dem Paketnamen nach der Umstellung des Kerns auf Englisch; deshalb kommt der Pull Request nach dieser Umstellung.
 
 Stand: Das Board ist nicht gebaut und nicht Teil dieses Repositorys.
 

@@ -1,6 +1,6 @@
 # Kreislauf-Skript: Bedienung und Protokollformat
 
-Stand 2026-11-21. Das Skript `kreislauf/` führt eine Karte ohne Oberfläche durch Umsetzung, Prüfung von außen, Gate und Freigabe und schreibt dabei das Ereignisprotokoll. Der Entwurf dahinter steht in `Workflow.md`; was davon gebaut ist, sagt dort die Einleitung. Was an echten Läufen erprobt ist, steht unten unter „Grenzen".
+Stand 2026-11-21. Das Skript `baseline/` führt eine Karte ohne Oberfläche durch Umsetzung, Prüfung von außen, Gate und Freigabe und schreibt dabei das Ereignisprotokoll. Der Entwurf dahinter steht in `Workflow.md`; was davon gebaut ist, sagt dort die Einleitung. Was an echten Läufen erprobt ist, steht unten unter „Grenzen".
 
 ## Voraussetzungen
 
@@ -15,23 +15,23 @@ Stand 2026-11-21. Das Skript `kreislauf/` führt eine Karte ohne Oberfläche dur
 Beide Vorlagen entstehen lokal aus dem Standard-Image von `sbx`; sie werden nicht verteilt. Die Tags müssen zu dem passen, was das Skript erwartet:
 
 ```bash
-werkzeuge/sandbox-template-build.sh 2026-11-18-3
+tools/sandbox-template-build.sh 2026-11-18-3
 ```
 
 ```bash
-werkzeuge/scan-template-build.sh 2026-11-20
+tools/scan-template-build.sh 2026-11-20
 ```
 
 Ohne Tag nehmen beide Skripte das heutige Datum. Wer so baut, nennt dem Kreislauf die Vorlagen über die Umgebung:
 
 | Variable | Bedeutung | Standard |
 | --- | --- | --- |
-| `KREISLAUF_WORK_TEMPLATE` | Vorlage der Arbeits-Sandbox | `baseline-claude:2026-11-18-3` |
-| `KREISLAUF_SCAN_TEMPLATE` | Vorlage der Prüf- und Scan-Sandbox | `baseline-scan:2026-11-20` |
-| `KREISLAUF_WIP` | parallele Karten in der Umsetzung | `2` |
-| `KREISLAUF_RUN_TIMEOUT` | Zeitlimit eines Agentenlaufs in Sekunden | `2400` |
+| `BASELINE_WORK_TEMPLATE` | Vorlage der Arbeits-Sandbox | `baseline-claude:2026-11-18-3` |
+| `BASELINE_SCAN_TEMPLATE` | Vorlage der Prüf- und Scan-Sandbox | `baseline-scan:2026-11-20` |
+| `BASELINE_WIP` | parallele Karten in der Umsetzung | `2` |
+| `BASELINE_RUN_TIMEOUT` | Zeitlimit eines Agentenlaufs in Sekunden | `2400` |
 
-Die Arbeits-Vorlage (`werkzeuge/sandbox-template-build.sh` mit der Konfiguration aus `werkzeuge/sandbox-home/`) bringt Node und npm mit, jeweils die neueste Version, die mindestens sieben Tage alt ist, dazu den Cooldown für npm, uv und pip. Eine Anmeldedatei enthält sie nicht.
+Die Arbeits-Vorlage (`tools/sandbox-template-build.sh` mit der Konfiguration aus `tools/sandbox-home/`) bringt Node und npm mit, jeweils die neueste Version, die mindestens sieben Tage alt ist, dazu den Cooldown für npm, uv und pip. Eine Anmeldedatei enthält sie nicht.
 
 Beide Skripte nehmen die neuesten Versionen, die alt genug sind. Zwei Vorlagen mit demselben Tag, an verschiedenen Tagen gebaut, können sich also in den Versionen unterscheiden. Die Scan-Vorlage hält ihre Versionen in `/usr/local/share/baseline-scan/versions.txt` fest; das Gate schreibt sie ins Protokoll.
 
@@ -42,10 +42,10 @@ Das Skript nimmt je Scanner das neueste Release, das mindestens sieben Tage alt 
 Nach jedem Neubau der Scan-Vorlage die Probe für Gitleaks wiederholen:
 
 ```bash
-python3 werkzeuge/gitleaks-probe/probe.py
+python3 tools/gitleaks-probe/probe.py
 ```
 
-Das Skript baut außerhalb des Projekts ein Wegwerf-Repository mit erfundenen Tokens (`werkzeuge/gitleaks-probe/build.sh`, bei jedem Bau neue Zufallswerte), legt daraus eine Scan-Sandbox an, führt dort die Shell-Zeilen des Gates aus und vergleicht die drei Berichte mit der Erwartung. Die Tests des Projekts spielen Gitleaks mit einer Attrappe; nur diese Probe zeigt, ob das Gitleaks und das git der Vorlage die Aufrufe kennen und alles lesen. Exit 0 heißt: alle Fälle wie erwartet. `sbx create` braucht den entsperrten Schlüsselbund, das Skript läuft also im Terminal. Ohne `--rm` bleiben Sandbox und Repository stehen, und das Skript nennt die Befehle zum Aufräumen.
+Das Skript baut außerhalb des Projekts ein Wegwerf-Repository mit erfundenen Tokens (`tools/gitleaks-probe/build.sh`, bei jedem Bau neue Zufallswerte), legt daraus eine Scan-Sandbox an, führt dort die Shell-Zeilen des Gates aus und vergleicht die drei Berichte mit der Erwartung. Die Tests des Projekts spielen Gitleaks mit einer Attrappe; nur diese Probe zeigt, ob das Gitleaks und das git der Vorlage die Aufrufe kennen und alles lesen. Exit 0 heißt: alle Fälle wie erwartet. `sbx create` braucht den entsperrten Schlüsselbund, das Skript läuft also im Terminal. Ohne `--rm` bleiben Sandbox und Repository stehen, und das Skript nennt die Befehle zum Aufräumen.
 
 ## Dateien im Projekt
 
@@ -65,21 +65,21 @@ Alle Befehle laufen im Ordner dieses Projekts. `P` ist der Projektpfad, zum Beis
 
 | Befehl | Wirkung |
 | --- | --- |
-| `python3 -m kreislauf init --project P --job J` | nimmt die Karten des Auftrags ins Protokoll auf |
-| `python3 -m kreislauf release --project P --job J --card K1 --reason "…"` | hält die Freigabe des Menschen aus der Zerlegung fest |
-| `python3 -m kreislauf run --project P --job J --card K1` | startet eine Karte aus der Zerlegung und führt sie bis in die Spalte Freigabe |
-| `python3 -m kreislauf run … --inject-fault` | Trockenlauf: baut den in der Karte genannten Fehler ein (`dry_run_fault`: `secret` einmal nach dem ersten Agentenlauf, `secret-every-round` nach jedem Agentenlauf, damit die Schleifengrenze erreichbar ist) |
-| `python3 -m kreislauf decide --project P --job J --card K1 --verdict approved --reason "…"` | hält die Entscheidung des Menschen fest, in der Freigabe oder an einer angehaltenen Karte; bei `rejected` geht die Karte in die Ablage (`parked`) |
-| `python3 -m kreislauf resume --project P --job J --card K1` | setzt eine angehaltene Karte an dem Schritt fort, den der Halt nennt |
-| `python3 -m kreislauf merge --project P --job J --card K1` | mergt nach `main` und führt die Tests auf dem Mac aus; sind sie rot, nimmt es den Merge zurück |
-| `python3 -m kreislauf cleanup --project P --job J --card K1` | löscht die Prüf- und Scan-Sandboxes der Karte |
-| `python3 -m kreislauf status --project P --job J` | zeigt Spalte, Stand, Rückläufe und einen offenen Halt je Karte |
+| `python3 -m baseline init --project P --job J` | nimmt die Karten des Auftrags ins Protokoll auf |
+| `python3 -m baseline release --project P --job J --card K1 --reason "…"` | hält die Freigabe des Menschen aus der Zerlegung fest |
+| `python3 -m baseline run --project P --job J --card K1` | startet eine Karte aus der Zerlegung und führt sie bis in die Spalte Freigabe |
+| `python3 -m baseline run … --inject-fault` | Trockenlauf: baut den in der Karte genannten Fehler ein (`dry_run_fault`: `secret` einmal nach dem ersten Agentenlauf, `secret-every-round` nach jedem Agentenlauf, damit die Schleifengrenze erreichbar ist) |
+| `python3 -m baseline decide --project P --job J --card K1 --verdict approved --reason "…"` | hält die Entscheidung des Menschen fest, in der Freigabe oder an einer angehaltenen Karte; bei `rejected` geht die Karte in die Ablage (`parked`) |
+| `python3 -m baseline resume --project P --job J --card K1` | setzt eine angehaltene Karte an dem Schritt fort, den der Halt nennt |
+| `python3 -m baseline merge --project P --job J --card K1` | mergt nach `main` und führt die Tests auf dem Mac aus; sind sie rot, nimmt es den Merge zurück |
+| `python3 -m baseline cleanup --project P --job J --card K1` | löscht die Prüf- und Scan-Sandboxes der Karte |
+| `python3 -m baseline status --project P --job J` | zeigt Spalte, Stand, Rückläufe und einen offenen Halt je Karte |
 
 `release` und `decide` halten Entscheidungen des Menschen fest. Der Koordinator ruft sie nur mit den Worten des Menschen als Begründung auf. Die Arbeits-Sandbox einer Karte löscht das Skript nie; darüber entscheidet der Mensch.
 
 ## Zustände und Übergänge
 
-Der Zustand einer Karte ist ihre Spalte und, wenn sie angehalten hat, der Halt. Beides ergibt sich allein aus dem Protokoll (`kreislauf/machine.py`). Einen Spaltenwechsel gibt es nur, wenn er in dieser Tabelle steht; das Skript schreibt jeden Wechsel über dieselbe Stelle und weist alles andere ab.
+Der Zustand einer Karte ist ihre Spalte und, wenn sie angehalten hat, der Halt. Beides ergibt sich allein aus dem Protokoll (`baseline/machine.py`). Einen Spaltenwechsel gibt es nur, wenn er in dieser Tabelle steht; das Skript schreibt jeden Wechsel über dieselbe Stelle und weist alles andere ab.
 
 | Von | Nach | Wodurch |
 | --- | --- | --- |
@@ -199,7 +199,7 @@ Der Wert eines gefundenen Secrets steht weder im Protokoll noch im Gitleaks-Beri
 - Gitleaks prüft den Stand, die Commits der Karte zwischen Basis und Stand und deren Köpfe. Der Lauf über die Commits liest die hinzugefügten Zeilen, bei einem Merge-Commit die gegenüber dem ersten Elternteil. Die Namen von Dateien und Ordnern prüft keiner der Läufe als Inhalt.
 - Ausnahmen für Gitleaks kommen nur aus der Basis. Ein Projekt, das sie bisher mit `gitleaks:allow` im Code setzt, bekommt dafür Befunde, bis sie in `.gitleaksignore` oder `.gitleaks.toml` auf `main` stehen. Eine Karte, die diese beiden Dateien ändert, wird noch mit den Regeln der Basis geprüft; ob die Dateien zu den heiklen Pfaden gehören, legt das Projekt in `sensitive_paths` fest.
 - Ein gemeldetes Secret bleibt auf dem Mac in den abgeholten Refs der Sandbox, auch wenn der Branch danach neu aufgebaut wurde. Nach `main` kommt es nicht. Ein echtes Secret gilt als offengelegt.
-- Die drei Gitleaks-Läufe sind in einer Scan-Sandbox an einem Wegwerf-Repository ausgeführt (Gitleaks 8.30.1, git 2.47.3), nicht in einem ganzen Lauf des Kreislaufs. Mit einer neuen Fassung von Gitleaks oder git in der Scan-Vorlage ist die Probe zu wiederholen (`werkzeuge/gitleaks-probe/probe.py`): Kennt Gitleaks oder git einen Aufruf nicht mehr, hält die Karte mit `gate_incomplete` an; liest Gitleaks einen Teil der Ausgabe von `git log` nicht mehr, fiele das im Lauf nicht auf.
+- Die drei Gitleaks-Läufe sind in einer Scan-Sandbox an einem Wegwerf-Repository ausgeführt (Gitleaks 8.30.1, git 2.47.3), nicht in einem ganzen Lauf des Kreislaufs. Mit einer neuen Fassung von Gitleaks oder git in der Scan-Vorlage ist die Probe zu wiederholen (`tools/gitleaks-probe/probe.py`): Kennt Gitleaks oder git einen Aufruf nicht mehr, hält die Karte mit `gate_incomplete` an; liest Gitleaks einen Teil der Ausgabe von `git log` nicht mehr, fiele das im Lauf nicht auf.
 - Ein Token im Namen einer Datei stünde im Feld `File` des Berichts und damit im Projektordner und im Protokoll.
 - Der OSV-Scanner arbeitet mit der offline geladenen Datenbank, weil die Netz-Policy `balanced` `api.osv.dev` sperrt.
 - `github.com` und `api.github.com` sind aus jeder Sandbox erreichbar. Die dort gesetzte Variable `GH_TOKEN` ist ein Platzhalter und gibt keinen Zugriff (geprüft in einer Scan-Sandbox). Liegt im Schlüsselspeicher von `sbx` ein GitHub-Token, setzt der Proxy es laut Hilfe von `sbx` an die Anfragen aus jeder Sandbox; Code dort könnte dann auf GitHub handeln. Deshalb dort keines ablegen und `sbx secret import` nicht ungeprüft ausführen.
@@ -218,5 +218,5 @@ Der Wert eines gefundenen Secrets steht weder im Protokoll noch im Gitleaks-Beri
 - Ersetzt die Nachbesserung Commits (vor der Abnahme der Tests oder nach einem Secret in einem Commit), überschreibt `git fetch --force` den Ref der Sandbox. Per Test belegt, mit einem echten git-Repository als Sandbox, dessen Remote das Überschreiben nicht von sich aus erlaubt; nicht an einem Lauf mit `sbx` erprobt. Scheitert das Abholen, hält die Karte an (`fetch_failed`).
 - Lässt sich die Umgebung in der Prüf-Sandbox nicht aufbauen, hält die Karte an, auch wenn die Änderung des Agenten der Grund ist. Der Koordinator muss dann nachsehen; einen Rücklauf an den Agenten gibt es dafür nicht.
 - Karte, `project.json` und `AGENTS.md` sind nicht festgeschrieben: `resume` liest die Karte neu. Dass der Branch von der Basis abstammt und die Nachbesserung nur anhängt, prüft das Skript nicht.
-- Ob ein Lockfile im Stand liegt, entscheidet eine feste Namensliste (`LOCKFILES` in `kreislauf/checks.py`). Bei einem Lockfile, das dort fehlt, geht „keine Pakete gefunden" weiter durch.
+- Ob ein Lockfile im Stand liegt, entscheidet eine feste Namensliste (`LOCKFILES` in `baseline/checks.py`). Bei einem Lockfile, das dort fehlt, geht „keine Pakete gefunden" weiter durch.
 - Die Route prüft nur eingecheckte Dateien gegen die heiklen Pfade. Neue Dateien unter einem heiklen Pfad weist erst die Done-Bedingung `only_allowed_paths` ab.
