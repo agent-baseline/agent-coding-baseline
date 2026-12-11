@@ -1,48 +1,47 @@
-"""Zustandsautomat einer Karte: Spalten, erlaubte Übergänge, Halt und Fortsetzung.
+"""State machine of a card: columns, allowed transitions, halt and resume.
 
-Reine Funktionen über dem Ereignisprotokoll, ohne Seiteneffekte. Der Zustand
-einer Karte ist ihre Spalte und, wenn sie angehalten hat, der Halt mit dem
-Schritt, an dem ``resume`` weitermacht. Beides ergibt sich allein aus dem
-Protokoll.
+Pure functions over the event log, without side effects. The state of a card
+is its column and, if it has halted, the halt with the step at which
+``resume`` continues. Both follow from the log alone.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-# Ereignisse, die eine Karte in eine Spalte stellen.
+# Events that put a card into a column.
 MOVES = ("card_created", "card_moved", "card_returned")
 
-# Übergangstabelle: (von, nach) -> wodurch. Was hier nicht steht, gibt es nicht.
+# Transition table: (from, to) -> caused by. What is not listed here does not exist.
 TRANSITIONS: dict[tuple[str | None, str], str] = {
-    (None, "decomposition"): "init: Karte angelegt",
-    ("decomposition", "implementation"): "run: Ready erfüllt, Arbeits-Sandbox steht",
-    ("implementation", "implementation"): "Rücklauf aus der Prüfung von außen",
-    ("implementation", "gate"): "Done der Umsetzung erfüllt",
-    ("gate", "implementation"): "Rücklauf aus dem Gate",
-    ("gate", "approval"): "Gate ohne Befund",
-    ("approval", "approval"): "merge: Tests auf dem Mac rot, Merge zurückgenommen",
-    ("approval", "merged"): "merge: gemergt, Tests auf dem Mac grün",
-    ("approval", "parked"): "decide: in der Freigabe abgelehnt",
-    ("decomposition", "parked"): "decide: angehaltene Karte abgelehnt",
-    ("implementation", "parked"): "decide: angehaltene Karte abgelehnt",
-    ("gate", "parked"): "decide: angehaltene Karte abgelehnt",
+    (None, "decomposition"): "init: card created",
+    ("decomposition", "implementation"): "run: Ready met, work sandbox in place",
+    ("implementation", "implementation"): "return from external verification",
+    ("implementation", "gate"): "Done of the implementation met",
+    ("gate", "implementation"): "return from the gate",
+    ("gate", "approval"): "gate without findings",
+    ("approval", "approval"): "merge: tests on the Mac red, merge reverted",
+    ("approval", "merged"): "merge: merged, tests on the Mac green",
+    ("approval", "parked"): "decide: rejected in approval",
+    ("decomposition", "parked"): "decide: halted card rejected",
+    ("implementation", "parked"): "decide: halted card rejected",
+    ("gate", "parked"): "decide: halted card rejected",
 }
 
-# Aus diesen Spalten führt nichts heraus.
+# Nothing leads out of these columns.
 TERMINAL = ("merged", "parked")
 
-# Schritte des Ablaufs und die Spalte, in der sie laufen. Ein Halt nennt den
-# Schritt, an dem ``resume`` weitermacht.
+# Steps of the cycle and the column they run in. A halt names the step at
+# which ``resume`` continues.
 STEP_COLUMN = {
-    "start": "decomposition",     # Ready prüfen, Arbeits-Sandbox anlegen
-    "agent": "implementation",    # anstehenden Agentenlauf ausführen
-    "verify": "implementation",   # abholen, Done der Umsetzung von außen prüfen
-    "gate": "gate",               # Scanner auf dem abgeholten Stand
+    "start": "decomposition",     # check Ready, create work sandbox
+    "agent": "implementation",    # run the pending agent run
+    "verify": "implementation",   # fetch, verify Done of the implementation from outside
+    "gate": "gate",               # scanners on the fetched tree
 }
 
-# Gründe für einen Halt und wer danach am Zug ist. Wartet die Karte auf den
-# Menschen, setzt ``resume`` sie erst nach dessen Entscheidung fort.
+# Causes of a halt and who acts next. If the card waits for the human,
+# ``resume`` continues it only after the human's decision.
 CAUSES = {
     "agent_failed": "coordinator",
     "agent_timeout": "coordinator",
@@ -63,8 +62,8 @@ CAUSES = {
 @dataclass(frozen=True)
 class CardState:
     column: str | None = None
-    commit: str | None = None   # Commit des letzten Spaltenwechsels
-    halt: dict | None = None    # {"cause", "step", "waiting_for", "index"} oder None
+    commit: str | None = None   # commit of the last column change
+    halt: dict | None = None    # {"cause", "step", "waiting_for", "index"} or None
 
     @property
     def halted(self) -> bool:
@@ -72,7 +71,7 @@ class CardState:
 
 
 def card_state(events: list[dict]) -> CardState:
-    """Zustand einer Karte aus ihren Ereignissen in der Reihenfolge des Protokolls."""
+    """State of a card from its events in log order."""
     column = commit = halt = None
     for index, e in enumerate(events):
         kind = e.get("event")
@@ -92,7 +91,7 @@ def allowed(frm: str | None, to: str) -> bool:
 
 
 def command_problem(state: CardState, command: str) -> str | None:
-    """Warum der Befehl in diesem Zustand nicht gilt; None, wenn er gilt."""
+    """Why the command does not apply in this state; None if it does."""
     where = state.column or "not in the log"
     if command == "run":
         if state.halted:
@@ -114,11 +113,11 @@ def command_problem(state: CardState, command: str) -> str | None:
 
 
 def decision_problem(state: CardState, column: str, verdict: str) -> str | None:
-    """Warum der Mensch hier nichts zu entscheiden hat; None, wenn die Karte auf ihn wartet.
+    """Why the human has nothing to decide here; None if the card waits for the human.
 
-    Entschieden wird an drei Stellen: beim Freigeben aus der Zerlegung, in der
-    Freigabe und an einer angehaltenen Karte. Eine angehaltene Karte lässt sich
-    immer ablehnen; zustimmen kann der Mensch nur, wenn sie auf ihn wartet.
+    Decisions happen at three points: when releasing from decomposition, in
+    approval and at a halted card. A halted card can always be rejected; the
+    human can approve only if it waits for the human.
     """
     where = state.column or "not in the log"
     if column != state.column:
@@ -127,7 +126,7 @@ def decision_problem(state: CardState, column: str, verdict: str) -> str | None:
         if verdict == "rejected" or state.halt["waiting_for"] == "human":
             return None
         if column == "decomposition" and verdict == "approved":
-            return None  # Freigabe aus der Zerlegung; der Halt bleibt bestehen
+            return None  # release from decomposition; the halt remains
         return f"card is halted ({state.halt['cause']}) and does not wait for the human; continue with resume"
     if column == "decomposition" and verdict == "approved":
         return None
@@ -137,7 +136,7 @@ def decision_problem(state: CardState, column: str, verdict: str) -> str | None:
 
 
 def approved_after_halt(events: list[dict]) -> bool:
-    """Der Mensch hat nach dem Halt zugestimmt, in der Spalte, in der die Karte steht."""
+    """The human approved after the halt, in the column the card is in."""
     state = card_state(events)
     if not state.halted:
         return False

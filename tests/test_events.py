@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from kreislauf.events import EVENTS, FIELDS, EventLog
+from baseline.events import EVENTS, FIELDS, EventLog
 
 
 def make_log(tmp_path, **kw):
@@ -20,7 +20,7 @@ def make_log(tmp_path, **kw):
 def test_write_appends_one_json_line_per_event(tmp_path):
     log = make_log(tmp_path)
     log.write("card_created", card="K1", column="briefing", actor="coordinator")
-    log.write("card_moved", card="K1", column="umsetzung", actor="script")
+    log.write("card_moved", card="K1", column="implementation", actor="script")
 
     lines = log.path.read_text().splitlines()
     assert len(lines) == 2
@@ -74,8 +74,8 @@ def test_existing_lines_are_never_rewritten(tmp_path):
 
 def test_non_ascii_text_stays_readable(tmp_path):
     log = make_log(tmp_path)
-    log.write("decision", card="K1", actor="human", reason="Freigabe nach Prüfung")
-    assert "Prüfung" in log.path.read_text(encoding="utf-8")
+    log.write("decision", card="K1", actor="human", reason="Approved after review of the façade")
+    assert "façade" in log.path.read_text(encoding="utf-8")
 
 
 def test_event_names_of_the_first_draft_are_present():

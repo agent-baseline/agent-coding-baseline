@@ -1,38 +1,38 @@
 # agent-coding-baseline
 
-## Zweck
+## Purpose
 
-Sicherheits- und Qualitätsstandard für Projekte, die mit Coding-Agenten entwickelt werden. Das Repository enthält das Konzept (Bedrohungsmodell, Schutzstufen, Schichten 0 bis 3) und einen ausführbaren Ablauf dazu: Ein Agent setzt ein Arbeitspaket in einer Sandbox um, ein Skript prüft das Ergebnis von außen, Scanner laufen in einer eigenen Sandbox, gemergt wird nach der Freigabe durch einen Menschen. Referenz-Umsetzung ist Claude Code mit Docker Sandboxes (`sbx`).
+Security and quality baseline for projects developed with coding agents. The repository contains the concept (threat model, protection tiers, layers 0 to 3) and an executable workflow for it: an agent implements a work package in a sandbox, a script verifies the result from outside, scanners run in a separate sandbox, and merging happens after a human approves. The reference implementation is Claude Code with Docker Sandboxes (`sbx`).
 
-## Stack & Struktur
+## Stack & structure
 
-- Dokumente in Markdown (Deutsch), das Kreislauf-Skript in Python (nur Standardbibliothek), die Bauskripte der Vorlagen in Shell.
-- `Konzept.md`: das Sicherheitskonzept.
-- `Workflow.md`: Entwurf des Ablaufs. Die Einleitung sagt, was davon gebaut ist.
-- `Kreislauf.md`: Bedienung des Skripts und Format des Ereignisprotokolls. Der Abschnitt „Grenzen" sagt, was an echten Läufen erprobt ist.
-- `Sandbox-Arbeitsweise.md`: Ablauf mit `sbx` (anlegen, Auftrag, abholen, prüfen, löschen).
-- `kreislauf/`: `events.py` (Protokoll), `checks.py` (Prüfungen ohne Seiteneffekte), `machine.py` (Zustandsautomat mit Übergangstabelle), `cycle.py` (Ablauf mit `sbx`). `tests/`: Tests dazu.
-- `werkzeuge/`: `sandbox-template-build.sh` mit `sandbox-home/` (Arbeits-Vorlage `baseline-claude:<tag>`), `scan-template-build.sh` (Scan-Vorlage `baseline-scan:<tag>`), `gitleaks-probe/` (Probe der Gitleaks-Läufe des Gates in einer Scan-Sandbox; nach jedem Neubau der Scan-Vorlage wiederholen).
-- `beispiele/`: Ereignisprotokolle und Gate-Berichte aus zwei echten Läufen.
+- Documents in Markdown, the cycle script in Python (standard library only), the template build scripts in shell.
+- `Konzept.md`: the security concept.
+- `Workflow.md`: draft of the workflow. The introduction says what of it is built.
+- `Kreislauf.md`: how to use the script and the format of the event log. The section on limits says what has been tried in real runs.
+- `Sandbox-Arbeitsweise.md`: working with `sbx` (create, assign the job, fetch, verify, delete).
+- `baseline/`: `events.py` (event log), `checks.py` (checks without side effects), `machine.py` (state machine with transition table), `cycle.py` (the cycle with `sbx`). `tests/`: tests for it.
+- `tools/`: `sandbox-template-build.sh` with `sandbox-home/` (work template `baseline-claude:<tag>`), `scan-template-build.sh` (scan template `baseline-scan:<tag>`), `gitleaks-probe/` (probe of the gate's Gitleaks runs in a scan sandbox; repeat after every rebuild of the scan template).
+- `examples/`: event logs and gate reports from two real runs, recorded with the earlier German version of the script.
 
-## Befehle
+## Commands
 
-- Umgebung für die Tests: `uv sync --locked`
-- Tests: `uv run --locked pytest -q`; ohne die Umgebung auch `python3 -m pytest -q tests`
-- Karte durch den Kreislauf führen: `python3 -m kreislauf run --project <pfad> --job <auftrag> --card <karte>`; alle Befehle stehen in `Kreislauf.md`.
+- Environment for the tests: `uv sync --locked`
+- Tests: `uv run --locked pytest -q`; without the environment also `python3 -m pytest -q tests`
+- Take a card through the cycle: `python3 -m baseline run --project <path> --job <job> --card <card>`; all commands are in `Kreislauf.md`.
 
-## Konventionen
+## Conventions
 
-- Dokumente und Commit-Nachrichten auf Deutsch; Feldnamen und Ereignisarten im Protokoll auf Englisch.
-- Nicht auf `main` committen, sondern auf einem Branch. Commit, Merge und Push erst nach ausdrücklicher Zustimmung des Menschen.
-- Commits von anderen und aus einer Sandbox sind Fremdbeiträge: erst den Diff prüfen (besonders `CLAUDE.md`, `.claude/`, Hooks, CI, `kreislauf/`, `werkzeuge/`, `tests/`, Abhängigkeiten), dann mergen, auschecken oder ausführen. Tests und Skripte aus ungeprüften Ständen laufen in einer Sandbox.
-- Keine Secrets im Projektordner. Eine Sandbox kann den ganzen Ordner lesen, auch nicht eingecheckte Dateien.
-- Kein GitHub-Token in den Schlüsselspeicher von `sbx` legen. Gepusht wird nur vom eigenen Rechner, nie aus einer Sandbox.
-- Cooldown- und Registry-Einstellungen nicht übersteuern, Checks nicht umgehen (`--no-verify`).
-- Aussagen in den Dokumenten nur als geprüft kennzeichnen, wenn sie tatsächlich ausgeführt wurden; sonst als ungeprüft oder als nur gegen die Doku geprüft kennzeichnen.
+- Documents, code, messages and commit messages in English.
+- Do not commit to `main`; work on a branch. Commit, merge and push only after the human explicitly agrees.
+- Commits by others and from a sandbox are external contributions: review the diff first (especially `CLAUDE.md`, `.claude/`, hooks, CI, `baseline/`, `tools/`, `tests/`, dependencies), then merge, check out or run them. Tests and scripts from unreviewed states run in a sandbox.
+- No secrets in the project folder. A sandbox can read the whole folder, including files that are not checked in.
+- Do not put a GitHub token into the `sbx` secret store. Push only from your own machine, never from a sandbox.
+- Do not override cooldown or registry settings, do not bypass checks (`--no-verify`).
+- Mark statements in the documents as verified only if they were actually executed; otherwise mark them as unverified or as checked against documentation only.
 
-## Für Agenten in der Sandbox
+## For agents in the sandbox
 
-- Auf einem eigenen Branch arbeiten und committen, nicht pushen.
-- Python-Umgebungen außerhalb des Repositorys anlegen: `uv venv ~/venv`.
-- Arbeitsverzeichnis am Ende sauber hinterlassen.
+- Work and commit on a branch of your own; do not push.
+- Create Python environments outside the repository: `uv venv ~/venv`.
+- Leave the working directory clean at the end.

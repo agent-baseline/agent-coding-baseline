@@ -12,10 +12,10 @@ Dieses README ist der Einstieg für Mitwirkende. `CLAUDE.md` richtet sich an Cod
 | `Workflow.md` | Entwurf des Ablaufs; die Einleitung sagt, was davon gebaut ist |
 | `Kreislauf.md` | Bedienung des Skripts, Zustände und Übergänge, Protokollformat; der Abschnitt „Grenzen" sagt, was an echten Läufen erprobt ist |
 | `Sandbox-Arbeitsweise.md` | Arbeiten mit `sbx`: anlegen, Auftrag, abholen, prüfen, löschen |
-| `kreislauf/` | das Skript: `cycle.py` (Ablauf), `machine.py` (Zustandsautomat), `checks.py` (Prüfungen), `events.py` (Protokoll) |
+| `baseline/` | das Skript: `cycle.py` (Ablauf), `machine.py` (Zustandsautomat), `checks.py` (Prüfungen), `events.py` (Protokoll) |
 | `tests/` | Tests des Skripts; sie spielen die Sandboxes und brauchen kein `sbx` |
-| `werkzeuge/` | Bauskripte der beiden Sandbox-Vorlagen und ihre Konfiguration, Probe für Gitleaks in der Scan-Vorlage |
-| `beispiele/` | Ereignisprotokolle und Gate-Berichte aus zwei echten Läufen |
+| `tools/` | Bauskripte der beiden Sandbox-Vorlagen und ihre Konfiguration, Probe für Gitleaks in der Scan-Vorlage |
+| `examples/` | Ereignisprotokolle und Gate-Berichte aus zwei echten Läufen |
 
 ## Voraussetzungen
 
@@ -25,7 +25,7 @@ Dieses README ist der Einstieg für Mitwirkende. `CLAUDE.md` richtet sich an Cod
   - die Netz-Policy `balanced` von `sbx`,
   - in `sbx` das Öffnen von Adressen im Browser des Rechners abgeschaltet: `sbx settings set browser.enabled false` (die Voreinstellung erlaubt es Prozessen in jeder Sandbox),
   - eine eigene Anmeldung bei Claude Code für die Arbeits-Sandbox (einmal `/login` in einer beliebigen Sandbox) oder ein API-Schlüssel im Schlüsselspeicher von `sbx` (`sbx secret set anthropic`),
-  - ein eigenes Projekt als Git-Repository mit `AGENTS.md` und `.baseline/project.json` (siehe `Kreislauf.md`). Das Beispielprojekt, an dem die Läufe unter `beispiele/` entstanden sind, ist nicht veröffentlicht.
+  - ein eigenes Projekt als Git-Repository mit `AGENTS.md` und `.baseline/project.json` (siehe `Kreislauf.md`). Das Beispielprojekt, an dem die Läufe unter `examples/` entstanden sind, ist nicht veröffentlicht.
 
 ## Einrichten und Tests
 
@@ -39,29 +39,29 @@ uv run --locked pytest -q
 
 Die Umgebung kommt aus `uv.lock`. `uv.toml` setzt den Cooldown: Es wird keine Paketversion genommen, die jünger als sieben Tage ist. Diese Einstellung und das Lockfile bitte nicht übersteuern.
 
-Das Skript selbst braucht nur die Standardbibliothek und läuft auch ohne die Umgebung: `python3 -m kreislauf …`.
+Das Skript selbst braucht nur die Standardbibliothek und läuft auch ohne die Umgebung: `python3 -m baseline …`.
 
 ## Sandbox-Vorlagen bauen
 
 Beide Vorlagen entstehen lokal aus dem Standard-Image von `sbx`; sie werden nicht verteilt. Die Tags müssen zu dem passen, was das Skript erwartet:
 
 ```bash
-werkzeuge/sandbox-template-build.sh 2026-11-18-3
+tools/sandbox-template-build.sh 2026-11-18-3
 ```
 
 ```bash
-werkzeuge/scan-template-build.sh 2026-11-20
+tools/scan-template-build.sh 2026-11-20
 ```
 
-- **Arbeits-Vorlage** `baseline-claude:<tag>`: Claude Code, Node und npm, Cooldown-Konfiguration für npm, uv und pip aus `werkzeuge/sandbox-home/`. Sie enthält keine Anmeldung.
+- **Arbeits-Vorlage** `baseline-claude:<tag>`: Claude Code, Node und npm, Cooldown-Konfiguration für npm, uv und pip aus `tools/sandbox-home/`. Sie enthält keine Anmeldung.
 - **Scan-Vorlage** `baseline-scan:<tag>`: Gitleaks, OSV-Scanner und Syft, kein Modell. Aus ihr entstehen auch die Prüf-Sandboxes für die Tests.
 
-Wer mit anderen Tags baut, nennt sie dem Skript über `KREISLAUF_WORK_TEMPLATE` und `KREISLAUF_SCAN_TEMPLATE`. Einzelheiten stehen in `Kreislauf.md`, Abschnitt „Vorlagen bauen".
+Wer mit anderen Tags baut, nennt sie dem Skript über `BASELINE_WORK_TEMPLATE` und `BASELINE_SCAN_TEMPLATE`. Einzelheiten stehen in `Kreislauf.md`, Abschnitt „Vorlagen bauen".
 
 ## Eine Karte durch den Kreislauf führen
 
 ```bash
-python3 -m kreislauf run --project <pfad> --job <auftrag> --card <karte>
+python3 -m baseline run --project <pfad> --job <auftrag> --card <karte>
 ```
 
 Davor steht die Freigabe der Karte (`release`), danach die Entscheidung in der Freigabe (`decide`) und der Merge (`merge`). Bricht ein Lauf ab, setzt `resume` ihn am selben Schritt fort. Alle Befehle, die Zustände einer Karte und das Format des Protokolls stehen in `Kreislauf.md`.
@@ -71,7 +71,7 @@ Was davon an einem echten Lauf erprobt ist und was nur per Test belegt, steht im
 ## Mitarbeiten
 
 - **Branch und Pull Request:** nicht auf `main` committen. Ein Pull Request braucht die Freigabe des Code-Owners (`.github/CODEOWNERS`).
-- **Fremdbeiträge prüfen:** Commits von anderen und aus einer Sandbox erst lesen, dann mergen, auschecken oder ausführen. Besonders auf `CLAUDE.md`, `.claude/`, `kreislauf/`, `werkzeuge/`, `tests/`, CI und Abhängigkeiten achten. Tests und Skripte aus ungeprüften Ständen laufen in einer Sandbox, nicht auf dem eigenen Rechner.
+- **Fremdbeiträge prüfen:** Commits von anderen und aus einer Sandbox erst lesen, dann mergen, auschecken oder ausführen. Besonders auf `CLAUDE.md`, `.claude/`, `baseline/`, `tools/`, `tests/`, CI und Abhängigkeiten achten. Tests und Skripte aus ungeprüften Ständen laufen in einer Sandbox, nicht auf dem eigenen Rechner.
 - **Tests zuerst:** erst der Test, der scheitert, dann die Umsetzung. Eine Korrektur bekommt einen Test, der am alten Stand scheitert.
 - **Geprüft heißt ausgeführt:** In den Dokumenten gilt etwas nur als geprüft, wenn es tatsächlich gelaufen ist. Alles andere wird als ungeprüft oder als nur gegen die Doku geprüft gekennzeichnet.
 - **Keine Secrets im Projektordner,** auch nicht in nicht eingecheckten Dateien: Eine Sandbox kann den ganzen Ordner lesen.

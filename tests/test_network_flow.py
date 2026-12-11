@@ -1,12 +1,12 @@
-"""`network_observed` im ganzen Ablauf: nach jedem Lauf in einer Sandbox eine Beobachtung,
-ohne Einfluss auf Zustand, Halt und Fortsetzung der Karte."""
+"""`network_observed` in the whole cycle: after every run in a sandbox one observation,
+without influence on the card's state, halt and resumption."""
 
 import json
 
 import pytest
 
 from helpers import GATE_LEAK, Sandboxes, halt, make_cycle, moves, release
-from kreislauf.cycle import Result, Stop
+from baseline.cycle import Result, Stop
 
 
 @pytest.fixture
@@ -24,7 +24,7 @@ def box(c):
         sandbox = argv[3]
         return Result(0, json.dumps({
             "allowed": [{"sandbox_id": sandbox, "host": "pypi.org:443", "count": 2},
-                        {"sandbox_id": "andere", "host": "example.org:443", "count": 1}],
+                        {"sandbox_id": "other", "host": "example.org:443", "count": 1}],
             "blocked": [{"sandbox_id": sandbox, "host": "evil.example:443", "count": 1, "rule": "default-deny-all"}],
         }), "")
 
@@ -40,15 +40,15 @@ def test_every_sandbox_run_is_followed_by_an_observation_of_that_sandbox(c, box)
     c.run("K1")
     seen = [(e["column"], e["sandbox"]) for e in observed(c)]
     assert seen == [
-        ("implementation", "demo-j1-k1"),          # Agentenlauf in der Arbeits-Sandbox
-        ("implementation", "demo-j1-k1-pruef-1"),  # Test-Commit
-        ("implementation", "demo-j1-k1-pruef-2"),  # Stand, in eigener Sandbox
+        ("implementation", "demo-j1-k1"),          # agent run in the work sandbox
+        ("implementation", "demo-j1-k1-check-1"),  # test commit
+        ("implementation", "demo-j1-k1-check-2"),  # tree, in its own sandbox
         ("gate", "demo-j1-k1-gate-1"),
     ]
     for event in observed(c):
         ev = event["evidence"]
         assert ev["ok"] is True and ev["allowed_hosts"] == 1 and ev["blocked_hosts"] == 1
-        assert [e["host"] for e in ev["allowed"]] == ["pypi.org:443"]  # nur die eigene Sandbox
+        assert [e["host"] for e in ev["allowed"]] == ["pypi.org:443"]  # only its own sandbox
     assert moves(c) == ["decomposition", "implementation", "gate", "approval"]
 
 
@@ -67,15 +67,15 @@ def test_a_failed_agent_run_is_observed_before_the_card_halts(c, box):
     assert halt(c)["cause"] == "agent_failed"
     c.resume("K1")
     assert c.column("K1") == "approval"
-    assert [e["sandbox"] for e in observed(c)][:2] == ["demo-j1-k1", "demo-j1-k1"]  # beide Agentenläufe
+    assert [e["sandbox"] for e in observed(c)][:2] == ["demo-j1-k1", "demo-j1-k1"]  # both agent runs
 
 
 def test_every_rework_round_is_observed_again(c, box):
     box.gate = [GATE_LEAK]
     c.run("K1")
     sandboxes = [e["sandbox"] for e in observed(c)]
-    assert sandboxes.count("demo-j1-k1") == 2                       # Auftrag und Nachbesserung
-    assert len([s for s in sandboxes if "-pruef-" in s]) == 4       # je Prüfung zwei Commits
+    assert sandboxes.count("demo-j1-k1") == 2                       # job and rework
+    assert len([s for s in sandboxes if "-check-" in s]) == 4       # two commits per verification
     assert len([s for s in sandboxes if "-gate-" in s]) == 2
 
 

@@ -1,9 +1,9 @@
-"""Ereignisprotokoll: JSON Lines, nur anhängend, eine Zeile je Ereignis.
+"""Event log: JSON Lines, append-only, one line per event.
 
-Das Protokoll ist die Schnittstelle zwischen Workflow und Board. Feldnamen
-und Ereignisarten sind deshalb englisch. Geschrieben wird es nur auf der
-Mac-Seite, aus beobachteten Tatsachen. Was ein Agent berichtet, steht als
-Behauptung unter ``evidence.claim``.
+The log is the interface between workflow and board. Field names and event
+types are therefore in English. It is written only on the Mac side, from
+observed facts. What an agent reports is recorded as a claim under
+``evidence.claim``.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-# Reihenfolge der Felder in jeder Zeile (Vertrag aus Workflow.md).
+# Order of the fields in every line (contract from Workflow.md).
 FIELDS = (
     "ts", "project", "host", "job", "card", "event", "column", "actor",
     "model", "effort", "sandbox", "commit", "source", "reason", "evidence",
@@ -26,14 +26,14 @@ EVENTS = frozenset({
     "card_created", "card_moved", "card_returned", "condition_checked",
     "run_started", "run_ended", "subagent", "finding", "decision",
     "limit_reached",
-    # Ergänzt beim Bau: Der Trockenlauf baut einen Fehler ein. Das Ereignis
-    # hält fest, dass der Fehler vom Skript stammt und nicht vom Agenten.
+    # Added during the build: the dry run injects a fault. The event records
+    # that the fault comes from the script and not from the agent.
     "fault_injected",
-    # Ergänzt mit dem Zustandsautomaten: Die Karte hält mitten im Ablauf an
-    # und wird später am genannten Schritt fortgesetzt. Die Spalte bleibt.
+    # Added with the state machine: the card halts in the middle of the cycle
+    # and is later resumed at the named step. The column stays.
     "card_halted", "card_resumed",
-    # Ergänzt am 2026-11-21: Ziele, die eine Sandbox im Netz angesprochen hat,
-    # erlaubte und gesperrte, aus `sbx policy log`.
+    # Added on 2026-11-21: network destinations a sandbox contacted,
+    # allowed and blocked, from `sbx policy log`.
     "network_observed",
 })
 
@@ -61,12 +61,12 @@ class EventLog:
 
     def write(self, event: str, **fields: Any) -> dict:
         if event not in EVENTS:
-            raise ValueError(f"unbekannte Ereignisart: {event}")
+            raise ValueError(f"unknown event type: {event}")
         for name in fields:
             if name in _FIXED:
-                raise ValueError(f"Feld wird vom Protokoll gesetzt: {name}")
+                raise ValueError(f"field is set by the log: {name}")
             if name not in FIELDS:
-                raise ValueError(f"unbekanntes Feld: {name}")
+                raise ValueError(f"unknown field: {name}")
         values = {
             "ts": self._clock(),
             "project": self.project,

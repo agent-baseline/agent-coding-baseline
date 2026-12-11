@@ -1,6 +1,6 @@
 # Beispiele
 
-## `trockenlauf-1/`
+## `dry-run-1/`
 
 Erster Lauf des Kreislauf-Skripts am 2026-11-20, an einem Beispielprojekt (`baseline-beispiel-api`, nicht veröffentlicht; Web-API mit zwei Rollen, Schutzstufe `internal`). Gedacht als Vorlage für das Board: Es liest `events.jsonl` und sonst nichts.
 
@@ -22,7 +22,7 @@ Was im Protokoll zu sehen ist:
 
 Gegenüber dem Original sind der Rechnername im Feld `host` und der Vorname in den Begründungen der Entscheidungen ersetzt. Das eingebaute Token steht in keiner dieser Dateien; der Gitleaks-Bericht ist geschwärzt.
 
-## `lauf-3/`
+## `run-3/`
 
 Erster Lauf mit Rücklauf und Nachbesserung seit dem Zustandsautomaten, am 2026-11-21 am selben Beispielprojekt. Die Karte endet in der Ablage.
 

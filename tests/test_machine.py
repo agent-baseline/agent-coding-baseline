@@ -1,6 +1,6 @@
-"""Der Automat: Übergangstabelle, Zustand aus dem Protokoll, erlaubte Befehle."""
+"""The state machine: transition table, state from the log, allowed commands."""
 
-from kreislauf.machine import (
+from baseline.machine import (
     CAUSES,
     STEP_COLUMN,
     TERMINAL,
@@ -46,9 +46,9 @@ def test_every_column_is_reachable_from_a_new_card():
 
 def test_transitions_that_are_not_in_the_table_do_not_exist():
     assert allowed("gate", "approval")
-    assert not allowed("decomposition", "gate")       # nicht ohne Umsetzung
-    assert not allowed("implementation", "approval")  # nicht am Gate vorbei
-    assert not allowed("gate", "merged")              # nicht an der Freigabe vorbei
+    assert not allowed("decomposition", "gate")       # not without implementation
+    assert not allowed("implementation", "approval")  # not bypassing the gate
+    assert not allowed("gate", "merged")              # not bypassing approval
     assert not allowed("parked", "decomposition")
     assert not allowed("merged", "approval")
 
@@ -67,7 +67,7 @@ def test_state_is_the_last_column_and_an_open_halt():
     assert state.column == "implementation" and state.halted
     assert state.halt == {"cause": "agent_failed", "step": "agent", "waiting_for": "coordinator", "index": 2}
     assert not card_state(events + [ev("card_resumed", "implementation")]).halted
-    # Ein Spaltenwechsel beendet den Halt, etwa in die Ablage.
+    # A change of column ends the halt, for instance into parked.
     assert card_state(events + [ev("card_moved", "parked")]) == CardState("parked", None, None)
     assert card_state([]) == CardState()
 
@@ -99,12 +99,12 @@ def test_the_human_decides_at_release_in_approval_and_at_a_halted_card():
     assert decision_problem(CardState("decomposition"), "decomposition", "rejected")
     assert decision_problem(CardState("approval"), "approval", "approved") is None
     assert decision_problem(CardState("approval"), "approval", "rejected") is None
-    assert decision_problem(CardState("gate"), "approval", "approved")   # steht nicht in der Freigabe
-    assert decision_problem(CardState("gate"), "gate", "approved")       # wartet auf keine Entscheidung
+    assert decision_problem(CardState("gate"), "approval", "approved")   # is not in approval
+    assert decision_problem(CardState("gate"), "gate", "approved")       # is not waiting for a decision
     assert decision_problem(CardState("merged"), "merged", "rejected")
 
     failed = card_state([ev("card_moved", "implementation"), halted("implementation")])
-    assert decision_problem(failed, "implementation", "rejected") is None   # ablehnen geht immer
+    assert decision_problem(failed, "implementation", "rejected") is None   # rejecting is always possible
     assert "resume" in decision_problem(failed, "implementation", "approved")
     at_limit = card_state([ev("card_moved", "implementation"), halted("implementation", "loop_limit")])
     assert decision_problem(at_limit, "implementation", "approved") is None
@@ -114,9 +114,9 @@ def test_approval_after_a_halt_counts_only_from_the_human_and_only_after_it():
     base = [ev("card_moved", "implementation"),
             ev("decision", "implementation", actor="human", evidence={"verdict": "approved"}),
             halted("implementation", "loop_limit")]
-    assert not approved_after_halt(base)  # die Entscheidung liegt vor dem Halt
+    assert not approved_after_halt(base)  # the decision precedes the halt
     yes = ev("decision", "implementation", actor="human", evidence={"verdict": "approved"})
     assert approved_after_halt(base + [yes])
     assert not approved_after_halt(base + [{**yes, "actor": "coordinator"}])
     assert not approved_after_halt(base + [{**yes, "column": "approval"}])
-    assert not approved_after_halt([ev("card_moved", "implementation"), yes])  # kein Halt
+    assert not approved_after_halt([ev("card_moved", "implementation"), yes])  # no halt
