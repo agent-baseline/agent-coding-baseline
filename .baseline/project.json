@@ -1,0 +1,4 @@
+{
+  "tier": "public",
+  "scan_exclude": ["beispiele"]
+}
