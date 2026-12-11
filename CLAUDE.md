@@ -6,11 +6,11 @@ Security and quality baseline for projects developed with coding agents. The rep
 
 ## Stack & structure
 
-- Documents in Markdown, the cycle script in Python (standard library only), the template build scripts in shell.
-- `Konzept.md`: the security concept.
+- Documents in Markdown (English), the cycle script in Python (standard library only), the template build scripts in shell.
+- `Concept.md`: the security concept.
 - `Workflow.md`: draft of the workflow. The introduction says what of it is built.
-- `Kreislauf.md`: how to use the script and the format of the event log. The section on limits says what has been tried in real runs.
-- `Sandbox-Arbeitsweise.md`: working with `sbx` (create, assign the job, fetch, verify, delete).
+- `Cycle.md`: how to use the script and the format of the event log. The section "Limits" says what has been tried in real runs.
+- `Sandbox-Usage.md`: working with `sbx` (create, assign the job, fetch, verify, delete).
 - `baseline/`: `events.py` (event log), `checks.py` (checks without side effects), `machine.py` (state machine with transition table), `cycle.py` (the cycle with `sbx`). `tests/`: tests for it.
 - `tools/`: `sandbox-template-build.sh` with `sandbox-home/` (work template `baseline-claude:<tag>`), `scan-template-build.sh` (scan template `baseline-scan:<tag>`), `gitleaks-probe/` (probe of the gate's Gitleaks runs in a scan sandbox; repeat after every rebuild of the scan template).
 - `examples/`: event logs and gate reports from two real runs, recorded with the earlier German version of the script.
@@ -19,7 +19,7 @@ Security and quality baseline for projects developed with coding agents. The rep
 
 - Environment for the tests: `uv sync --locked`
 - Tests: `uv run --locked pytest -q`; without the environment also `python3 -m pytest -q tests`
-- Take a card through the cycle: `python3 -m baseline run --project <path> --job <job> --card <card>`; all commands are in `Kreislauf.md`.
+- Take a card through the cycle: `python3 -m baseline run --project <path> --job <job> --card <card>`; all commands are in `Cycle.md`.
 
 ## Conventions
 
